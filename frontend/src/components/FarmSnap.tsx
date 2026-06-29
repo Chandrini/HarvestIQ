@@ -14,10 +14,7 @@ export default function FarmSnapshot() {
     >
       <div className="rounded-3xl bg-white p-8 shadow-xl shadow-green-100">
 
-        <h2 className="mb-8 text-3xl font-bold">
-          Today's Farm Snapshot
-        </h2>
-
+       
         <div className="grid gap-8 md:grid-cols-2">
 
           <div className="space-y-5">
