@@ -6,8 +6,13 @@ import numpy as np
 
 try:
     from ai_edge_litert.interpreter import Interpreter
-except ImportError:  # pragma: no cover
-    from tflite_runtime.interpreter import Interpreter
+except ImportError as litert_error:  # pragma: no cover
+    try:
+        from tflite_runtime.interpreter import Interpreter
+    except ImportError:
+        raise ImportError(
+            f"No TFLite runtime available. ai-edge-litert failed with: {litert_error!r}"
+        ) from litert_error
 
 MODELS = Path(__file__).resolve().parent.parent / "models"
 
