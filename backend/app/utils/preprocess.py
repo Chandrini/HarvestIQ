@@ -1,34 +1,21 @@
-from PIL import Image
-import numpy as np
+import io
 
+import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 IMG_SIZE = 384
 
 
-def preprocess_image(image_file):
-    """
-    Converts uploaded image into model input tensor.
+class BadImage(ValueError):
+    pass
 
-    Output Shape:
-    (1, 384, 384, 3)
 
-    dtype:
-    float32
-    """
-
-    # Open image
-    image = Image.open(image_file).convert("RGB")
-
-    # Resize
-    image = image.resize((IMG_SIZE, IMG_SIZE))
-
-    # Convert to numpy
-    image = np.array(image).astype(np.float32)
-
-    # Normalize
-    # PlantVillage EfficientNet models generally expect values in [0,1]
-
-    # Add batch dimension
-    image = np.expand_dims(image, axis=0)
-
-    return image
+def preprocess_image(data: bytes) -> np.ndarray:
+    """bytes -> (1, 384, 384, 3) float32 in 0..255 (the model rescales internally).
+    EXIF orientation is applied first, because phone photos are often stored rotated."""
+    try:
+        img = Image.open(io.BytesIO(data))
+        img = ImageOps.exif_transpose(img).convert("RGB").resize((IMG_SIZE, IMG_SIZE))
+    except (UnidentifiedImageError, OSError) as e:
+        raise BadImage("File is not a readable image") from e
+    return np.expand_dims(np.asarray(img, dtype=np.float32), 0)

@@ -1,43 +1,35 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
-from dotenv import load_dotenv
-import os
-
-from app.services.market import fetch_market_prices
-from app.routers.disease import router as disease_router
-
-load_dotenv()
-
-API_KEY = os.getenv("DATA_GOV_API_KEY")
-
-app = FastAPI()
-
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import get_settings
+from app.database import ensure_indexes, get_db
+from app.routers import auth, disease, prices
+
+log = logging.getLogger("harvestiq")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        await ensure_indexes(get_db())
+    except Exception as e:  # app should still boot (and serve /health) if Mongo is down
+        log.warning("Could not create indexes: %s", type(e).__name__)
+    yield
+
+
+app = FastAPI(title="HarvestIQ API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    CORSMiddleware, allow_origins=get_settings().origins, allow_credentials=False,
+    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"],
 )
+app.include_router(auth.router)
+app.include_router(prices.router)
+app.include_router(disease.router)
 
-app.include_router(
-    disease_router,
-    prefix="/disease",
-    tags=["Disease Detection"]
-)
 
-@app.get("/")
-def home():
-    return {"message": "API running"}
-
-@app.get("/market/test")
-def market_test():
-    return {"status": "market endpoint working"}
-
-@app.get("/market/prices/raw")
-def market_prices_raw(
-    commodity: str = "Tomato",
-    state: str = "Tamil Nadu"
-):
-    return fetch_market_prices(commodity, state)
+@app.get("/api/health", tags=["Meta"])
+def health():
+    return {"status": "ok"}
