@@ -1,0 +1,62 @@
+from datetime import date
+
+from app.services.agmarknet import parse_record
+from app.services.prices import compare_markets, price_trend, upsert_prices
+from tests.conftest import row
+
+TODAY = date(2026, 11, 29)
+
+
+def rec(**kw):
+    return parse_record(row(**kw))
+
+
+async def test_upsert_is_idempotent(db):
+    batch = [rec(), rec(market="Salem", district="Salem")]
+    assert await upsert_prices(db, batch) == 2
+    assert await upsert_prices(db, batch) == 0
+    assert await db.mandi_prices.count_documents({}) == 2
+
+
+async def test_compare_ranks_flags_and_drops_stale(db):
+    await upsert_prices(db, [
+        rec(market="Chennai", modal="2300"),
+        rec(market="Salem", district="Salem", lo="2400", hi="3000", modal="2700"),
+        rec(market="Madurai", district="Madurai", lo="1500", hi="2100", modal="1800"),
+        rec(market="Old", district="Old", date="2026-11-01", modal="9000", hi="9500", lo="8000"),
+    ])
+    out = await compare_markets(db, "Tomato", district="Salem", today=TODAY)
+    names = [m["market"] for m in out["markets"]]
+    assert names == ["Salem", "Chennai", "Madurai"]  # best price first, stale excluded
+    assert out["median_per_quintal"] == 2300
+    assert out["markets"][0]["is_home_district"] is True
+    assert out["markets"][0]["modal_per_kg"] == 27.0
+    assert out["markets"][2]["vs_median_pct"] < 0
+
+
+async def test_compare_empty(db):
+    out = await compare_markets(db, "Nothing", today=TODAY)
+    assert out["markets"] == []
+
+
+async def test_trend_signal_and_ma(db):
+    prices = [1000, 1000, 1000, 1000, 1000, 1000, 1000, 1200]  # last 8 days, spike at the end
+    days = [f"2026-11-{22 + i:02d}" for i in range(8)]
+    await upsert_prices(db, [rec(date=d, lo="500", hi="2000", modal=str(p)) for d, p in zip(days, prices)])
+    t = await price_trend(db, "Tomato", today=TODAY)
+    assert t["change_7d_pct"] == 20.0 and t["signal"] == "rising"
+    assert t["series"][-1]["ma7"] < 1200  # smoothed
+
+
+async def test_trend_needs_history(db):
+    await upsert_prices(db, [rec()])
+    assert (await price_trend(db, "Tomato", today=TODAY))["signal"] == "insufficient data"
+
+
+async def test_api_endpoints(client, db):
+    await upsert_prices(db, [rec(date=date.today().isoformat())])
+    r = await client.get("/api/prices/commodities")
+    assert r.json() == {"commodities": ["Tomato"]}
+    r = await client.get("/api/prices/compare", params={"commodity": "Tomato"})
+    assert r.status_code == 200 and r.json()["markets"][0]["market"] == "Chennai"
+    assert (await client.get("/api/prices/trend", params={"commodity": "Rice"})).status_code == 404

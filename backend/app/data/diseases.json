@@ -169,7 +169,7 @@
     "spread_speed": "Slow",
     "follow_up": "Inspect plants monthly, especially after heavy rain or humid periods."
   },
-  "Cherry_(including_sour)___Powdery_mildew": {
+  "Cherry___Powdery_mildew": {
     "crop": "Cherry",
     "disease": "Powdery Mildew",
     "scientific_name": "Podosphaera clandestina",
@@ -203,7 +203,7 @@
     "spread_speed": "Fast",
     "follow_up": "Inspect new shoot growth weekly during warm, humid weather for early signs of powdery coating."
   },
-  "Cherry_(including_sour)___healthy": {
+  "Cherry___healthy": {
     "crop": "Cherry",
     "disease": "Healthy",
     "scientific_name": "N/A",
@@ -237,7 +237,7 @@
     "spread_speed": "Slow",
     "follow_up": "Recheck foliage every 2-3 weeks during the growing season."
   },
-  "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": {
+  "Corn___Cercospora_leaf_spot Gray_leaf_spot": {
     "crop": "Corn (Maize)",
     "disease": "Gray Leaf Spot",
     "scientific_name": "Cercospora zeae-maydis",
@@ -271,7 +271,7 @@
     "spread_speed": "Fast",
     "follow_up": "Scout fields weekly from tasseling onward, especially after periods of extended leaf wetness."
   },
-  "Corn_(maize)___Common_rust_": {
+  "Corn___Common_rust": {
     "crop": "Corn (Maize)",
     "disease": "Common Rust",
     "scientific_name": "Puccinia sorghi",
@@ -305,7 +305,7 @@
     "spread_speed": "Fast",
     "follow_up": "Check leaves weekly during cool, wet weather for new pustule development."
   },
-  "Corn_(maize)___Northern_Leaf_Blight": {
+  "Corn___Northern_Leaf_Blight": {
     "crop": "Corn (Maize)",
     "disease": "Northern Leaf Blight",
     "scientific_name": "Exserohilum turcicum",
@@ -339,7 +339,7 @@
     "spread_speed": "Moderate",
     "follow_up": "Inspect lower leaves weekly and treat promptly if lesions appear before tasseling."
   },
-  "Corn_(maize)___healthy": {
+  "Corn___healthy": {
     "crop": "Corn (Maize)",
     "disease": "Healthy",
     "scientific_name": "N/A",

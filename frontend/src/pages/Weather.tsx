@@ -48,17 +48,6 @@ interface WeatherData {
   };
 }
 
-interface ForecastData {
-  dt: number;
-  main: {
-    temp: number;
-  };
-  weather: {
-    main: string;
-    icon: string;
-  }[];
-}
-
 export default function Weather() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
 
@@ -69,7 +58,7 @@ export default function Weather() {
 
   const [refreshing, setRefreshing] = useState(false);
 
-  const [city, setCity] = useState("");
+  const [, setCity] = useState("");
 
   // -----------------------------
   // Load GPS weather on startup

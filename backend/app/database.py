@@ -1,18 +1,23 @@
-print("Loading database.py...")
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
-try:
-    from motor.motor_asyncio import AsyncIOMotorClient
-    from app.config import MONGO_URI, DATABASE_NAME
+from app.config import get_settings
 
-    print("MONGO_URI:", MONGO_URI)
-    print("DATABASE_NAME:", DATABASE_NAME)
+_client: AsyncIOMotorClient | None = None
 
-    client = AsyncIOMotorClient(MONGO_URI)
-    db = client[DATABASE_NAME]
 
-    print("Database initialized successfully!")
+def get_db() -> AsyncIOMotorDatabase:
+    global _client
+    s = get_settings()
+    if _client is None:
+        _client = AsyncIOMotorClient(s.mongodb_uri, serverSelectionTimeoutMS=8000)
+    return _client[s.database_name]
 
-except Exception as e:
-    print("ERROR in database.py:")
-    print(type(e).__name__, e)
-    raise
+
+async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
+    await db.users.create_index("email", unique=True)
+    await db.mandi_prices.create_index(
+        [("state", 1), ("district", 1), ("market", 1), ("commodity", 1),
+         ("variety", 1), ("grade", 1), ("date", 1)],
+        unique=True,
+    )
+    await db.mandi_prices.create_index([("commodity", 1), ("date", -1)])
