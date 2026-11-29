@@ -1,31 +1,20 @@
-import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+type Props = {
+  onClear: () => void;
+};
 
-export default function ChatHeader() {
-  const navigate = useNavigate();
-
+export default function ChatHeader({ onClear }: Props) {
   return (
-    <header className="flex items-center justify-between border-b border-green-100 bg-white px-6 py-4 shadow-sm">
-      <div className="flex items-center gap-4">
-        <button
-          onClick={() => navigate("/")}
-          className="rounded-xl p-2 transition hover:bg-green-100"
-        >
-          <ArrowLeft size={22} />
-        </button>
-
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">
-            HarvestIQ AI
-          </h1>
-
-          <p className="text-sm text-green-600">
-            Your AI Farming Companion
-          </p>
-        </div>
+    <header className="flex items-center justify-between border-b border-green-100 bg-white px-4 py-3">
+      <div className="text-lg font-semibold text-green-700">
+        🌾 HarvestIQ
       </div>
 
-      <div className="h-3 w-3 rounded-full bg-green-500"></div>
+      <button
+        onClick={onClear}
+        className="rounded-lg border px-3 py-1 text-sm text-gray-700 hover:bg-gray-100 active:scale-95 transition"
+      >
+        Clear Chat
+      </button>
     </header>
   );
 }

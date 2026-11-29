@@ -1,29 +1,43 @@
-# from fastapi import FastAPI
-# from app.database import db
-
-# app = FastAPI(title="HarvestIQ API")
-
-
-# @app.get("/")
-# async def root():
-#     collections = await db.list_collection_names()
-
-#     return {
-#         "message": "MongoDB Connected!",
-#         "collections": collections
-#     }
-
 from fastapi import FastAPI
-from app.routers.farmer import router as farmer_router
+from dotenv import load_dotenv
+import os
 
-app = FastAPI(title="HarvestIQ API")
+from app.services.market import fetch_market_prices
+from app.routers.disease import router as disease_router
 
-app.include_router(farmer_router)
+load_dotenv()
 
-from app.routers.dashboard import router as dashboard_router
+API_KEY = os.getenv("DATA_GOV_API_KEY")
 
-app.include_router(dashboard_router)
+app = FastAPI()
+
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(
+    disease_router,
+    prefix="/disease",
+    tags=["Disease Detection"]
+)
 
 @app.get("/")
-async def root():
-    return {"message": "HarvestIQ Backend Running"}
+def home():
+    return {"message": "API running"}
+
+@app.get("/market/test")
+def market_test():
+    return {"status": "market endpoint working"}
+
+@app.get("/market/prices/raw")
+def market_prices_raw(
+    commodity: str = "Tomato",
+    state: str = "Tamil Nadu"
+):
+    return fetch_market_prices(commodity, state)

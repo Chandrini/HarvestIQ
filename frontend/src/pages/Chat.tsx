@@ -14,89 +14,132 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll when messages change
+  // -----------------------------
+  // Load saved chat
+  // -----------------------------
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const saved = localStorage.getItem("harvestiq-chat");
+
+    if (saved) {
+      try {
+        setMessages(JSON.parse(saved));
+      } catch (err) {
+        console.error("Failed to load chat:", err);
+      }
+    }
+  }, []);
+
+  // -----------------------------
+  // Save chat
+  // -----------------------------
+  useEffect(() => {
+    localStorage.setItem(
+      "harvestiq-chat",
+      JSON.stringify(messages)
+    );
+  }, [messages]);
+
+  // -----------------------------
+  // Auto Scroll
+  // -----------------------------
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({
+      behavior: "smooth",
+    });
   }, [messages, loading]);
 
+  // -----------------------------
+  // Clear Chat
+  // -----------------------------
+  const clearChat = () => {
+    setMessages([]);
+    localStorage.removeItem("harvestiq-chat");
+  };
+
+  // -----------------------------
+  // Send Message
+  // -----------------------------
   const handleSend = async (text: string) => {
-  if (!text.trim()) return;
+    if (loading) return;
 
-  const updatedMessages: Message[] = [
-    ...messages,
-    { role: "user", content: text },
-  ];
+    const trimmed = text.trim();
 
-  setMessages(updatedMessages);
-  setLoading(true);
+    if (!trimmed) return;
 
-  // create empty AI message first
-  setMessages((prev) => [
-    ...prev,
-    { role: "assistant", content: "" },
-  ]);
+    const userMessage: Message = {
+      role: "user",
+      content: trimmed,
+    };
 
-  try {
-    await streamGeminiResponse(updatedMessages, (chunk) => {
-      setMessages((prev) => {
-        const copy = [...prev];
-        const lastIndex = copy.length - 1;
+    const conversation = [...messages, userMessage];
 
-        copy[lastIndex] = {
+    setMessages(conversation);
+    setLoading(true);
+
+    try {
+      const safeConversation = conversation.filter(
+        (m) => m.content.trim() !== ""
+      );
+
+      const reply = await sendMessageToGemini(
+        safeConversation
+      );
+
+      setMessages([
+        ...safeConversation,
+        {
           role: "assistant",
-          content: chunk,
-        };
+          content: reply,
+        },
+      ]);
+    } catch (err) {
+      console.error(err);
 
-        return copy;
-      });
-    });
-  } catch (err) {
-    setMessages((prev) => {
-      const copy = [...prev];
-      copy[copy.length - 1] = {
-        role: "assistant",
-        content: "Error generating response.",
-      };
-      return copy;
-    });
-  } finally {
-    setLoading(false);
-  }
-};
+      setMessages([
+        ...conversation,
+        {
+          role: "assistant",
+          content:
+            "Sorry, something went wrong. Please try again.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex flex-col h-screen bg-gray-50">
-      <ChatHeader />
+      <ChatHeader onClear={clearChat} />
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto py-4 px-2">
+      <div className="flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           <EmptyState />
         ) : (
-          messages.map((msg, i) => (
+          messages.map((message, index) => (
             <ChatMessage
-              key={i}
-              role={msg.role}
-              content={msg.content}
+              key={index}
+              role={message.role}
+              content={message.content}
             />
           ))
         )}
 
-        {/* Loading indicator (better UX) */}
         {loading && (
-          <ChatMessage
-            role="assistant"
-            content="Thinking..."
-          />
+          <div className="px-4 py-2 text-sm italic text-gray-500">
+            HarvestIQ is thinking...
+          </div>
         )}
 
         <div ref={bottomRef} />
       </div>
 
-      {/* Input */}
-      <ChatInput onSend={handleSend} />
+      <ChatInput
+        onSend={handleSend}
+        disabled={loading}
+      />
     </div>
   );
 }

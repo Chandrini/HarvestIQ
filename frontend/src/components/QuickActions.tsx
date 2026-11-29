@@ -14,7 +14,7 @@ const actions = [
   {
     title: "Weather",
     icon: <WiDaySunny size={24} />,
-    route: "/weather",
+    route: "/wether",
   },
   {
     title: "Market",
@@ -24,7 +24,7 @@ const actions = [
   {
     title: "Scan Crop",
     icon: <FiCamera size={22} />,
-    route: "/scan",
+    route: "/disease",
   },
   {
     title: "AI Chat",

@@ -1,3 +1,6 @@
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 type ChatMessageProps = {
   role: "user" | "assistant";
   content: string;
@@ -19,7 +22,9 @@ export default function ChatMessage({ role, content }: ChatMessageProps) {
             : "bg-gray-100 text-gray-800"
         }`}
       >
-        {content}
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+  {content}
+</ReactMarkdown>
       </div>
     </div>
   );
