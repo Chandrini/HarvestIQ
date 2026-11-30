@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-tamil: "Noto Sans Tamil", sans-serif;
+
+  --color-paper: #f3eee3;
+  --color-paper-2: #e9e2d1;
+  --color-ink: #1c1b18;
+  --color-muted: #6b665b;
+  --color-rule: #cdc4b0;
+  --color-laterite: #a8461a;
+  --color-leaf: #2d5a3a;
+  --color-ochre: #8f6410;
+  --color-accent: #a8461a;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", sans-serif;
+  background: #F8FAFC;
+}
+
+/* Almanac pages (Market, Diagnose, Home). In a layer so Tailwind utilities can override them. */
+@layer components {
+  .almanac { font-family: var(--font-body); color: var(--color-ink); background: var(--color-paper); }
+  .almanac ::selection { background: var(--color-accent); color: var(--color-paper); }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .eyebrow { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
+}
+
+/* Home keeps the app's original green; Market and Crop doctor stay brown */
+.almanac[data-theme="home"] {
+  --color-paper: #ecfdf5;
+  --color-paper-2: #d5f0e1;
+  --color-rule: #b4d6c3;
+  --color-accent: #15803d;
+  --color-muted: #55665c;
+}
+
+@keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.sweep { animation: sweep 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sweep { animation: none; } }

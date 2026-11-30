@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import Notice from "../components/ui/Notice";
+import PageTitle from "../components/ui/PageTitle";
+import Hourly from "../features/weather/Hourly";
+import Week from "../features/weather/Week";
+import { describe, FARM_NAME, getWeek, sprayWindow, todaysHours } from "../services/forecast";
+import type { Week as WeekData } from "../services/forecast";
+
+export default function Weather() {
+  const [w, setW] = useState<WeekData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    setFailed(false);
+    getWeek().then(setW).catch(() => setFailed(true));
+  }, [tries]);
+
+  const hours = w ? todaysHours(w) : [];
+  const rainToday = w?.daily.precipitation_probability_max[0] ?? 0;
+
+  return (
+    <div className="pb-10">
+      <PageTitle en="Weather" ta="வானிலை" note={`Forecast for ${FARM_NAME}, from Open-Meteo.`} />
+
+      {failed && (
+        <>
+          <Notice tone="warn">Weather is unavailable right now. Check your connection and try again.</Notice>
+          <button onClick={() => setTries((t) => t + 1)} className="mt-4 min-h-12 border border-ink px-5">Try again</button>
+        </>
+      )}
+      {!w && !failed && <p className="pt-6 text-muted">Loading the sky…</p>}
+
+      {w && (
+        <>
+          <section className="pt-7">
+            <div className="flex items-end gap-5">
+              <p className="num text-7xl leading-none font-medium tracking-tight">
+                {Math.round(w.current.temperature_2m)}<span className="text-3xl text-muted">°C</span>
+              </p>
+              <div className="pb-1.5">
+                <p className="text-lg font-medium">{describe(w.current.weather_code)}</p>
+                <p className="eyebrow">Now</p>
+              </div>
+            </div>
+            <dl className="num mt-4 grid grid-cols-3 border-y border-rule text-sm">
+              {[
+                ["Humidity", `${w.current.relative_humidity_2m}%`],
+                ["Wind", `${Math.round(w.current.wind_speed_10m)} km/h`],
+                ["Rain today", `${rainToday}%`],
+              ].map(([k, v]) => (
+                <div key={k} className="border-r border-rule py-2.5 pl-3 first:pl-0 last:border-r-0">
+                  <dt className="eyebrow normal-case">{k}</dt>
+                  <dd className="text-lg font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="pt-9">
+            <h2 className="font-display text-2xl font-medium">Today, hour by hour</h2>
+            <p className="mt-1 mb-3 border-l-[3px] border-accent bg-paper-2 px-3 py-2.5 text-[15px] leading-snug">
+              <span className="eyebrow mr-2 text-accent">Field note</span>
+              {sprayWindow(hours)}
+            </p>
+            <Hourly hours={hours} />
+          </section>
+
+          <section className="pt-9">
+            <h2 className="font-display text-2xl font-medium">The week ahead</h2>
+            <div className="mt-3"><Week week={w} /></div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
