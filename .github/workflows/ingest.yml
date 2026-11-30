@@ -2,9 +2,12 @@ name: Ingest mandi prices
 on:
   schedule: [{ cron: "30 4,11 * * *" }]   # 10:00 and 17:00 IST
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
@@ -14,6 +17,9 @@ jobs:
       - run: python -m app.jobs.ingest
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          DATABASE_NAME: ${{ vars.DATABASE_NAME || 'harvestiq' }}
           DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
           TRACKED_COMMODITIES: ${{ vars.TRACKED_COMMODITIES }}
+          EXTRA_STATES: ${{ vars.EXTRA_STATES }}
+          WATCHED_MARKETS: ${{ vars.WATCHED_MARKETS }}
           HOME_STATE: ${{ vars.HOME_STATE || 'Tamil Nadu' }}

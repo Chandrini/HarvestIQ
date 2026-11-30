@@ -1,16 +1,48 @@
-const API_BASE = "http://127.0.0.1:8000";
+import { ApiError, getJSON } from "../shared/api";
 
-export async function getMarketPrices(commodity?: string, state?: string) {
-  const url = new URL(`${API_BASE}/market/prices/raw`);
+export type MarketRow = {
+  rank: number;
+  market: string;
+  district: string;
+  date: string;
+  modal_per_quintal: number;
+  modal_per_kg: number;
+  vs_median_pct: number;
+  is_home_district: boolean;
+};
 
-  if (commodity) url.searchParams.append("commodity", commodity);
-  if (state) url.searchParams.append("state", state);
+export type Compare = {
+  commodity: string;
+  median_per_quintal: number | null;
+  demo: boolean;
+  markets: MarketRow[];
+};
 
-  const res = await fetch(url.toString());
+export type TrendPoint = { date: string; modal_per_quintal: number; ma7: number };
 
-  if (!res.ok) {
-    throw new Error("Failed to fetch market prices");
+export type Trend = {
+  commodity: string;
+  market: string | null;
+  series: TrendPoint[];
+  change_7d_pct: number | null;
+  signal: string;
+  demo: boolean;
+};
+
+export const getCommodities = () =>
+  getJSON<{ commodities: string[] }>("/api/prices/commodities").then((r) => r.commodities);
+
+export const getCompare = (commodity: string) =>
+  getJSON<Compare>(`/api/prices/compare?commodity=${encodeURIComponent(commodity)}`);
+
+/** Resolves to null when there is no history yet (HTTP 404). */
+export async function getTrend(commodity: string, market?: string | null): Promise<Trend | null> {
+  const q = new URLSearchParams({ commodity });
+  if (market) q.set("market", market);
+  try {
+    return await getJSON<Trend>(`/api/prices/trend?${q}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
   }
-
-  return res.json();
 }

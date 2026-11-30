@@ -10,7 +10,10 @@ async def upsert_prices(db, records: list[dict]) -> int:
     """Idempotent: re-running never duplicates. Returns number of new rows."""
     if not records:
         return 0
-    ops = [UpdateOne({k: r[k] for k in KEY}, {"$set": r}, upsert=True) for r in records]
+    ops = [
+        UpdateOne({k: r[k] for k in KEY}, {"$set": {"source": "agmarknet", **r}}, upsert=True)
+        for r in records
+    ]
     res = await db.mandi_prices.bulk_write(ops, ordered=False)
     return res.upserted_count
 
@@ -47,14 +50,15 @@ async def compare_markets(
         for (dist, m), p in by_market.items()
     ]
     if not rows:
-        return {"commodity": commodity, "median_per_quintal": None, "markets": []}
+        return {"commodity": commodity, "median_per_quintal": None, "demo": False, "markets": []}
     med = median(r["modal_per_quintal"] for r in rows)
     for r in rows:
         r["vs_median_pct"] = round((r["modal_per_quintal"] - med) / med * 100, 1)
     rows.sort(key=lambda r: r["modal_per_quintal"], reverse=True)
     for i, r in enumerate(rows, 1):
         r["rank"] = i
-    return {"commodity": commodity, "median_per_quintal": round(med, 2), "markets": rows}
+    demo = any(d.get("source") == "demo" for d in docs)
+    return {"commodity": commodity, "median_per_quintal": round(med, 2), "demo": demo, "markets": rows}
 
 
 async def price_trend(db, commodity: str, market: str | None = None, days: int = 30,
@@ -84,5 +88,6 @@ async def price_trend(db, commodity: str, market: str | None = None, days: int =
             change = round((last["modal_per_quintal"] - ref["modal_per_quintal"])
                            / ref["modal_per_quintal"] * 100, 1)
             signal = "rising" if change > 3 else "falling" if change < -3 else "steady"
+    demo = any(d.get("source") == "demo" for d in docs)
     return {"commodity": commodity, "market": market, "series": series,
-            "change_7d_pct": change, "signal": signal}
+            "change_7d_pct": change, "signal": signal, "demo": demo}

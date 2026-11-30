@@ -1,504 +1,77 @@
-import WeatherBackground from "../components/wether/WeatherBackground";
-import WeatherCard from "../components/wether/WeatherCard";
-import ForecastCard from "../components/wether/ForecastCard";
-import WeatherSearch from "../components/wether/WeatherSearch";
-import WeatherHeader from "../components/wether/WeatherHeader";
-import FarmingTip from "../components/wether/FarmingTip";
-
-import { getSkyTheme } from "../components/wether/WeatherTheme";
-
-import {
-  getWeather,
-  getWeatherByCoords,
-  getForecast,
-} from "../services/weathers";
-
-import { getCurrentLocation } from "../services/location";
-
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-
-
-
-interface WeatherData {
-  name: string;
-  sys: {
-    country: string;
-    sunrise: number;
-    sunset: number;
-  };
-  weather: {
-    main: string;
-    description: string;
-    icon: string;
-  }[];
-  main: {
-    temp: number;
-    feels_like: number;
-    humidity: number;
-    pressure: number;
-  };
-  wind: {
-    speed: number;
-  };
-  visibility: number;
-  coord: {
-    lat: number;
-    lon: number;
-  };
-}
+import Notice from "../components/ui/Notice";
+import PageTitle from "../components/ui/PageTitle";
+import Hourly from "../features/weather/Hourly";
+import Week from "../features/weather/Week";
+import { describe, FARM_NAME, getWeek, sprayWindow, todaysHours } from "../services/forecast";
+import type { Week as WeekData } from "../services/forecast";
 
 export default function Weather() {
-  const [weather, setWeather] = useState<WeatherData | null>(null);
-
-  const [forecast, setForecast] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const [error, setError] = useState("");
-
-  const [refreshing, setRefreshing] = useState(false);
-
-  const [, setCity] = useState("");
-
-  // -----------------------------
-  // Load GPS weather on startup
-  // -----------------------------
+  const [w, setW] = useState<WeekData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
-    loadCurrentLocation();
-  }, []);
+    setFailed(false);
+    getWeek().then(setW).catch(() => setFailed(true));
+  }, [tries]);
 
-  // -----------------------------
-  // GPS Loader
-  // -----------------------------
-
-  const loadCurrentLocation = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const position = await getCurrentLocation();
-
-      const lat = position.coords.latitude;
-      const lon = position.coords.longitude;
-
-      const currentWeather = await getWeatherByCoords(lat, lon);
-
-      const forecastData = await getForecast(lat, lon);
-
-      setWeather(currentWeather);
-
-      setForecast(forecastData);
-
-      setCity(currentWeather.name);
-    } catch (err: any) {
-      setError(err.message || "Unable to fetch location.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // -----------------------------
-  // Search City
-  // -----------------------------
-
-  const handleSearch = async (searchCity: string) => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const currentWeather = await getWeather(searchCity);
-
-      const forecastData = await getForecast(
-        currentWeather.coord.lat,
-        currentWeather.coord.lon
-      );
-
-      setWeather(currentWeather);
-
-      setForecast(forecastData);
-
-      setCity(currentWeather.name);
-    } catch (err: any) {
-      setError(err.message || "City not found.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // -----------------------------
-  // Refresh
-  // -----------------------------
-
-  const handleRefresh = async () => {
-    if (!weather) return;
-
-    try {
-      setRefreshing(true);
-
-      const currentWeather = await getWeatherByCoords(
-        weather.coord.lat,
-        weather.coord.lon
-      );
-
-      const forecastData = await getForecast(
-        weather.coord.lat,
-        weather.coord.lon
-      );
-
-      setWeather(currentWeather);
-
-      setForecast(forecastData);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  // -----------------------------
-  // Loading Screen
-  // -----------------------------
-
-  if (loading) {
-    return (
-  <WeatherBackground theme={getSkyTheme("Clear")}>
-    <div className="min-h-screen flex items-center justify-center">
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{
-          repeat: Infinity,
-          duration: 1,
-          ease: "linear",
-        }}
-        className="w-16 h-16 rounded-full border-4 border-white/20 border-t-white"
-      />
-    </div>
-  </WeatherBackground>
-);
-  }
-
-  // -----------------------------
-  // Error Screen
-  // -----------------------------
-
-  if (error || !weather) {
-    return (
-      <div className="min-h-screen flex flex-col justify-center items-center bg-slate-900 text-white p-6">
-
-        <h2 className="text-3xl font-bold mb-3">
-          Weather unavailable
-        </h2>
-
-        <p className="text-white/70 mb-8">
-          {error}
-        </p>
-
-        <button
-          onClick={loadCurrentLocation}
-          className="px-6 py-3 rounded-full bg-green-500 hover:bg-green-600 transition"
-        >
-          Try Again
-        </button>
-
-      </div>
-    );
-  }
-
-    // ----------------------------------------
-  // Theme
-  // ----------------------------------------
-
-  const theme = getSkyTheme(weather.weather[0].main, {
-    dt: Math.floor(Date.now() / 1000),
-    sunrise: weather.sys.sunrise,
-    sunset: weather.sys.sunset,
-  });
-
-  const hourlyForecast = forecast.slice(0, 8);
-  const dailyForecast = forecast.filter((_, i) => i % 8 === 0);
+  const hours = w ? todaysHours(w) : [];
+  const rainToday = w?.daily.precipitation_probability_max[0] ?? 0;
 
   return (
-  <WeatherBackground theme={theme}>
-    <div className="max-w-7xl mx-auto px-6 py-8">
+    <div className="pb-10">
+      <PageTitle en="Weather" ta="வானிலை" note={`Forecast for ${FARM_NAME}, from Open-Meteo.`} />
 
-      {/* Header */}
+      {failed && (
+        <>
+          <Notice tone="warn">Weather is unavailable right now. Check your connection and try again.</Notice>
+          <button onClick={() => setTries((t) => t + 1)} className="mt-4 min-h-12 border border-ink px-5">Try again</button>
+        </>
+      )}
+      {!w && !failed && <p className="pt-6 text-muted">Loading the sky…</p>}
 
-      <WeatherHeader
-        city={weather.name}
-        country={weather.sys.country}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-      />
+      {w && (
+        <>
+          <section className="pt-7">
+            <div className="flex items-end gap-5">
+              <p className="num text-7xl leading-none font-medium tracking-tight">
+                {Math.round(w.current.temperature_2m)}<span className="text-3xl text-muted">°C</span>
+              </p>
+              <div className="pb-1.5">
+                <p className="text-lg font-medium">{describe(w.current.weather_code)}</p>
+                <p className="eyebrow">Now</p>
+              </div>
+            </div>
+            <dl className="num mt-4 grid grid-cols-3 border-y border-rule text-sm">
+              {[
+                ["Humidity", `${w.current.relative_humidity_2m}%`],
+                ["Wind", `${Math.round(w.current.wind_speed_10m)} km/h`],
+                ["Rain today", `${rainToday}%`],
+              ].map(([k, v]) => (
+                <div key={k} className="border-r border-rule py-2.5 pl-3 first:pl-0 last:border-r-0">
+                  <dt className="eyebrow normal-case">{k}</dt>
+                  <dd className="text-lg font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
-      {/* Search */}
-
-      <div className="mt-6">
-        <WeatherSearch onSearch={handleSearch} />
-      </div>
-        {/* Hero Card */}
-
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 30,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            duration: 0.6,
-          }}
-          className="mt-8"
-        >
-          <WeatherCard
-            weather={weather}
-            theme={theme}
-          />
-        </motion.div>
-
-        {/* Hourly Forecast */}
-
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 25,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            delay: .15,
-          }}
-          className="mt-10"
-        >
-          <h2
-            className="text-xl font-semibold mb-4"
-            style={{
-              color: theme.textPrimary,
-            }}
-          >
-            Next 24 Hours
-          </h2>
-
-          <div className="flex gap-4 overflow-x-auto pb-3 scrollbar-hide">
-
-            {hourlyForecast.map((item) => (
-
-              <motion.div
-                whileHover={{
-                  scale: 1.05,
-                }}
-                key={item.dt}
-                className="min-w-[120px]"
-              >
-                <ForecastCard
-                  forecast={item}
-                  theme={theme}
-                  hourly
-                />
-              </motion.div>
-
-            ))}
-
-          </div>
-
-        </motion.div>
-
-        {/* Weather Details */}
-
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 25,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          transition={{
-            delay: .25,
-          }}
-          className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-10"
-        >
-
-          <div
-            className="rounded-3xl p-6"
-            style={{
-              background: theme.glass,
-              border: `1px solid ${theme.glassBorder}`,
-              backdropFilter: "blur(20px)",
-            }}
-          >
-            <p
-              className="text-sm"
-              style={{
-                color: theme.textSecondary,
-              }}
-            >
-              Feels Like
+          <section className="pt-9">
+            <h2 className="font-display text-2xl font-medium">Today, hour by hour</h2>
+            <p className="mt-1 mb-3 border-l-[3px] border-accent bg-paper-2 px-3 py-2.5 text-[15px] leading-snug">
+              <span className="eyebrow mr-2 text-accent">Field note</span>
+              {sprayWindow(hours)}
             </p>
+            <Hourly hours={hours} />
+          </section>
 
-            <h3
-              className="text-3xl font-bold mt-2"
-              style={{
-                color: theme.textPrimary,
-              }}
-            >
-              {Math.round(weather.main.feels_like)}°
-            </h3>
-          </div>
-
-          <div
-            className="rounded-3xl p-6"
-            style={{
-              background: theme.glass,
-              border: `1px solid ${theme.glassBorder}`,
-              backdropFilter: "blur(20px)",
-            }}
-          >
-            <p
-              className="text-sm"
-              style={{
-                color: theme.textSecondary,
-              }}
-            >
-              Humidity
-            </p>
-
-            <h3
-              className="text-3xl font-bold mt-2"
-              style={{
-                color: theme.textPrimary,
-              }}
-            >
-              {weather.main.humidity}%
-            </h3>
-          </div>
-
-          <div
-            className="rounded-3xl p-6"
-            style={{
-              background: theme.glass,
-              border: `1px solid ${theme.glassBorder}`,
-              backdropFilter: "blur(20px)",
-            }}
-          >
-            <p
-              className="text-sm"
-              style={{
-                color: theme.textSecondary,
-              }}
-            >
-              Wind
-            </p>
-
-            <h3
-              className="text-3xl font-bold mt-2"
-              style={{
-                color: theme.textPrimary,
-              }}
-            >
-              {weather.wind.speed} m/s
-            </h3>
-          </div>
-
-          <div
-            className="rounded-3xl p-6"
-            style={{
-              background: theme.glass,
-              border: `1px solid ${theme.glassBorder}`,
-              backdropFilter: "blur(20px)",
-            }}
-          >
-            <p
-              className="text-sm"
-              style={{
-                color: theme.textSecondary,
-              }}
-            >
-              Visibility
-            </p>
-
-            <h3
-              className="text-3xl font-bold mt-2"
-              style={{
-                color: theme.textPrimary,
-              }}
-            >
-              {(weather.visibility / 1000).toFixed(1)} km
-            </h3>
-          </div>
-
-        </motion.div>
-
-        {/* 5-Day Forecast */}
-
-        <motion.div
-          initial={{ opacity: 0, y: 25 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
-          className="mt-10"
-        >
-          <h2
-            className="text-xl font-semibold mb-5"
-            style={{
-              color: theme.textPrimary,
-            }}
-          >
-            5-Day Forecast
-          </h2>
-
-          <div className="space-y-4">
-            {dailyForecast.map((item) => (
-              <ForecastCard
-                key={item.dt}
-                forecast={item}
-                theme={theme}
-              />
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Farming Tip */}
-
-        <motion.div
-          initial={{ opacity: 0, y: 25 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.45 }}
-          className="mt-10"
-        >
-          <FarmingTip weather={weather} />
-        </motion.div>
-      </div>
-
-      {/* Refresh Spinner */}
-
-            {/* Refresh Spinner */}
-
-      <AnimatePresence>
-        {refreshing && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50"
-          >
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{
-                repeat: Infinity,
-                duration: 1,
-                ease: "linear",
-              }}
-              className="w-16 h-16 rounded-full border-4 border-white/20 border-t-white"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    
-  </WeatherBackground>
-);
+          <section className="pt-9">
+            <h2 className="font-display text-2xl font-medium">The week ahead</h2>
+            <div className="mt-3"><Week week={w} /></div>
+          </section>
+        </>
+      )}
+    </div>
+  );
 }

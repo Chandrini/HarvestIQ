@@ -15,6 +15,16 @@ PAGE = 500
 def _norm(key: str) -> str:
     return re.sub(r"[^a-z0-9]", "", key.lower().replace("_x0020_", ""))
 
+def clean_market(name: str) -> str:
+    """'Tenkasi(Uzhavar Sandhai )' -> 'Tenkasi(Uzhavar Sandhai)'.
+
+    The feed spaces market names inconsistently. The market name is part of the
+    upsert key, so without this a spacing change would create a duplicate market.
+    """
+    s = " ".join(str(name).split())
+    s = re.sub(r"\s*\(\s*", "(", s)
+    return re.sub(r"\s*\)", ")", s)
+
 
 def _price(v) -> float | None:
     try:
@@ -36,7 +46,7 @@ def _date(v) -> date | None:
 def parse_record(raw: dict) -> dict | None:
     """Return a clean record, or None if the row is unusable."""
     r = {_norm(k): v for k, v in raw.items()}
-    market, commodity = str(r.get("market", "")).strip(), str(r.get("commodity", "")).strip()
+    market, commodity = clean_market(r.get("market", "")), str(r.get("commodity", "")).strip()   
     lo, hi, modal = _price(r.get("minprice")), _price(r.get("maxprice")), _price(r.get("modalprice"))
     d = _date(r.get("arrivaldate"))
     if not (market and commodity and d and lo and hi and modal) or lo > hi:

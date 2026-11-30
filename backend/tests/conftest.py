@@ -3,8 +3,17 @@ from httpx import ASGITransport, AsyncClient
 from mongomock_motor import AsyncMongoMockClient
 
 from app.database import ensure_indexes, get_db
+from app.config import get_settings
 from app.main import app
 
+@pytest.fixture(autouse=True)
+def hermetic_settings(monkeypatch):
+    """Tests must not depend on whatever is in the developer's local .env."""
+    s = get_settings()
+    for name, value in {
+        "watched_markets": "", "extra_states": "", "home_state": "Tamil Nadu", "tracked_commodities": "",
+    }.items():
+        monkeypatch.setattr(s, name, value)
 
 @pytest.fixture
 async def db():
