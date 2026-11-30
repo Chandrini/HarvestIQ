@@ -11,8 +11,3 @@ export const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.
 export function shortDate(iso: string) {
   return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
-
-export function daysAgo(iso: string) {
-  const d = Math.round((Date.now() - new Date(iso + "T00:00:00").getTime()) / 86_400_000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
-}

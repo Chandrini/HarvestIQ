@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCoverage } from "../../services/market";
 import type { PriceCoverage } from "../../services/market";
+import { shortDate } from "./format";
 
 export default function Coverage() {
   const [coverage, setCoverage] = useState<PriceCoverage>();
@@ -15,7 +16,7 @@ export default function Coverage() {
   }, []);
 
   return (
-    <section className="mt-9">
+    <section className="mt-5 rounded-xl border border-rule bg-white p-4 sm:p-6">
       <h2 className="font-display text-2xl font-medium">Market coverage</h2>
       {failed && <p className="mt-2 text-sm text-muted">Coverage is temporarily unavailable.</p>}
       {!coverage && !failed && <p className="mt-2 text-sm text-muted">Loading coverage…</p>}
@@ -40,7 +41,7 @@ export default function Coverage() {
                   <tr key={commodity} className="border-b border-rule">
                     <th scope="row" className="py-2 font-medium">{commodity}</th>
                     <td className="py-2">{market_count}</td>
-                    <td className="py-2">{latest_date ?? "No reports"}</td>
+                    <td className="py-2">{latest_date ? <time dateTime={latest_date}>{shortDate(latest_date)}</time> : "No reports"}</td>
                   </tr>
                 ))}
               </tbody>
