@@ -68,6 +68,12 @@ async def run(db=None, client=None, base_delay: float = 3.0) -> dict:
             summary["rejected"] += len(tracked) - len(parsed)
             summary["skipped"] += len(parsed) - len(keep)
             summary["new"] += await upsert_prices(db, keep)
+            if keep:
+                # Real data supersedes demo rows, but only for commodities that now have some.
+                await db.mandi_prices.delete_many({
+                    "source": "demo",
+                    "commodity": {"$in": sorted({p["commodity"] for p in keep})},
+                })
     finally:
         if own_client:
             await client.aclose()

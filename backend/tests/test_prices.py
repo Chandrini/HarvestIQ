@@ -62,7 +62,6 @@ async def test_api_endpoints(client, db):
     assert (await client.get("/api/prices/trend", params={"commodity": "Rice"})).status_code == 404
 
 
-@pytest.mark.xfail(reason="Empty watched_markets skips all rows; revisit ingest filter", strict=False)
 async def test_demo_flag_and_replacement_by_real_data(db, monkeypatch):
     import httpx
 
