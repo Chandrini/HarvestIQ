@@ -46,3 +46,10 @@ export async function getTrend(commodity: string, market?: string | null): Promi
     throw e;
   }
 }
+
+export type PriceCoverage = {
+  state: string;
+  commodities: { commodity: string; market_count: number; latest_date: string | null }[];
+};
+
+export const getCoverage = () => getJSON<PriceCoverage>("/api/prices/coverage");

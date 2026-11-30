@@ -158,3 +158,12 @@ def test_filter_rows_and_coverage():
     assert len(only_tenkasi) == 2
     cov = af.coverage(rows, ["tenkasi", "anchal", "oddanchatram"])
     assert cov == {"tenkasi": 2, "anchal": 1, "oddanchatram": 0}
+
+
+
+async def test_client_does_not_send_the_default_python_user_agent(monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
+    async with af.make_client() as client:
+        assert "python-httpx" not in client.headers["user-agent"]
+        assert "RCKI-FarmTech" in client.headers["user-agent"]

@@ -7,7 +7,6 @@ import {
 import {
   FiTrendingUp,
   FiCamera,
-  FiMessageCircle,
 } from "react-icons/fi";
 
 const actions = [
@@ -25,11 +24,6 @@ const actions = [
     title: "Scan Crop",
     icon: <FiCamera size={22} />,
     route: "/disease",
-  },
-  {
-    title: "AI Chat",
-    icon: <FiMessageCircle size={22} />,
-    route: "/chat",
   },
 ];
 

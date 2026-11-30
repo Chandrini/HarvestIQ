@@ -1,7 +1,5 @@
 from datetime import date
 
-import pytest
-
 from app.services.agmarknet import parse_record
 from app.services.prices import compare_markets, price_trend, upsert_prices
 from tests.conftest import row
@@ -77,3 +75,30 @@ async def test_demo_flag_and_replacement_by_real_data(db, monkeypatch):
         await run(db=db, client=c)
     out = await compare_markets(db, "Tomato", today=date.today())
     assert out["demo"] is False and [m["market"] for m in out["markets"]] == ["Chennai"]
+
+async def test_coverage_reports_distinct_home_state_markets(client, db, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "tracked_commodities", "tomato,Rice")
+    await upsert_prices(db, [
+        rec(date="2026-11-27"),
+        rec(date="2026-11-29"),
+        rec(market="Salem", district="Salem"),
+        dict(rec(market="Preview", date="2026-11-30"), source="demo"),
+        dict(rec(market="Kochi", date="2026-11-30"), state="Kerala"),
+    ])
+    response = await client.get("/api/prices/coverage")
+    assert response.status_code == 200
+    assert response.json() == {
+        "state": "Tamil Nadu",
+        "commodities": [
+            {"commodity": "Rice", "market_count": 0, "latest_date": None},
+            {"commodity": "Tomato", "market_count": 2, "latest_date": "2026-11-29"},
+        ],
+    }
+
+
+async def test_coverage_empty_without_configured_commodities(client):
+    response = await client.get("/api/prices/coverage")
+    assert response.status_code == 200
+    assert response.json() == {"state": "Tamil Nadu", "commodities": []}

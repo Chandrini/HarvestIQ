@@ -4,6 +4,7 @@ import Notice from "../components/ui/Notice";
 import PageTitle from "../components/ui/PageTitle";
 import { rupees, signed } from "../features/market/format";
 import type { Unit } from "../features/market/format";
+import Coverage from "../features/market/Coverage";
 import Ledger from "../features/market/Ledger";
 import TrendChart from "../features/market/TrendChart";
 import { getCommodities, getCompare, getTrend } from "../services/market";
@@ -167,6 +168,8 @@ export default function Market() {
           )}
         </>
       )}
+
+      <Coverage />
 
       <p className="mt-10 border-t border-rule pt-3 text-xs text-muted">
         Source: Agmarknet via data.gov.in. Prices are modal prices per quintal as reported by each market.

@@ -196,11 +196,6 @@ def _read_env(path: Path) -> dict:
     return env
 
 
-def test_client_does_not_send_the_default_python_user_agent():
-    client = af.make_client()
-    assert "python-httpx" not in client.headers["user-agent"]
-    assert "RCKI-FarmTech" in client.headers["user-agent"]
-
 async def _main():
     env = {**_read_env(Path(__file__).resolve().parents[2] / ".env"), **os.environ}
     key = env.get("DATA_GOV_API_KEY")

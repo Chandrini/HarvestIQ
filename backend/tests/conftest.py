@@ -2,9 +2,10 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from mongomock_motor import AsyncMongoMockClient
 
-from app.database import ensure_indexes, get_db
 from app.config import get_settings
+from app.database import ensure_indexes, get_db
 from app.main import app
+
 
 @pytest.fixture(autouse=True)
 def hermetic_settings(monkeypatch):

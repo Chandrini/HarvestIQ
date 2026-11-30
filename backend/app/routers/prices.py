@@ -12,6 +12,12 @@ async def commodities(db=Depends(get_db)):
     return {"commodities": await prices.list_commodities(db)}
 
 
+@router.get("/coverage")
+async def coverage(db=Depends(get_db)):
+    settings = get_settings()
+    return await prices.coverage(db, settings.home_state, settings.commodities)
+
+
 @router.get("/compare")
 async def compare(
     commodity: str, district: str | None = None,

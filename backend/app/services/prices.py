@@ -22,6 +22,34 @@ async def list_commodities(db) -> list[str]:
     return sorted(await db.mandi_prices.distinct("commodity"))
 
 
+async def coverage(db, state: str, commodities: list[str]) -> dict:
+    """Summarize stored Agmarknet reports by commodity in the home state."""
+    groups = db.mandi_prices.aggregate([
+        {"$match": {"state": state, "source": "agmarknet"}},
+        {"$group": {
+            "_id": "$commodity",
+            "markets": {"$addToSet": {"district": "$district", "market": "$market"}},
+            "latest_date": {"$max": "$date"},
+        }},
+    ])
+    reported = {
+        row["_id"].casefold(): {
+            "commodity": row["_id"],
+            "market_count": len(row["markets"]),
+            "latest_date": row["latest_date"],
+        }
+        async for row in groups
+    }
+    if commodities:
+        rows = [
+            reported.get(key, {"commodity": name, "market_count": 0, "latest_date": None})
+            for key, name in {name.casefold(): name for name in commodities}.items()
+        ]
+    else:
+        rows = list(reported.values())
+    return {"state": state, "commodities": sorted(rows, key=lambda row: row["commodity"].casefold())}
+
+
 async def compare_markets(
     db, commodity: str, district: str | None = None, max_age_days: int = 3,
     today: date | None = None,
