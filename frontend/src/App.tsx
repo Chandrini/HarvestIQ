@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Shell from "./components/ui/Shell";
-import Chat from "./pages/Chat";
 import Dashboard from "./pages/Dashboard";
 import DiseaseDetection from "./pages/DiseaseDetection";
 import Market from "./pages/Market";
@@ -11,7 +10,6 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/wether" element={<Navigate to="/weather" replace />} />
-        <Route path="/chat" element={<Chat />} />
         <Route element={<Shell />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/market" element={<Market />} />
