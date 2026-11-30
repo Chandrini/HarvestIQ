@@ -6,15 +6,16 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-tamil: "Noto Sans Tamil", sans-serif;
 
-  --color-paper: #f3eee3;
-  --color-paper-2: #e9e2d1;
-  --color-ink: #1c1b18;
-  --color-muted: #6b665b;
-  --color-rule: #cdc4b0;
-  --color-laterite: #a8461a;
+  --color-paper: #f7f5ec;
+  --color-paper-2: #edf1e9;
+  --color-ink: #172a22;
+  --color-muted: #4f6257;
+  --color-rule: #d6dfd5;
+  --color-forest: #245340;
+  --color-laterite: #9b422b;
   --color-leaf: #2d5a3a;
   --color-ochre: #8f6410;
-  --color-accent: #a8461a;
+  --color-accent: #245340;
 }
 
 body {
@@ -28,10 +29,11 @@ body {
   .almanac { font-family: var(--font-body); color: var(--color-ink); background: var(--color-paper); }
   .almanac ::selection { background: var(--color-accent); color: var(--color-paper); }
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .almanac :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
   .eyebrow { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
 }
 
-/* Home keeps the app's original green; Market and Crop doctor stay brown */
+/* Retain the existing Home and Weather surface colors during their redesign. */
 .almanac[data-theme="home"] {
   --color-paper: #ecfdf5;
   --color-paper-2: #d5f0e1;
