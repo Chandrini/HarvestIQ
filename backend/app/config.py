@@ -7,6 +7,7 @@ DEFAULT_JWT_SECRET = "dev-only-change-me"
 
 
 class Settings(BaseSettings):
+    farm_model: str = "gemma3:4b"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     # "production" turns on startup safety checks (see _no_default_secret_in_production).

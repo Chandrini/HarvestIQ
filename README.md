@@ -67,3 +67,26 @@ can be zero because existing rows are updated. Open `/api/prices/coverage` to ch
   is fine-tuned on photos from this farm.
 - Herbicides treat weeds, not diseases. Weed detection is planned as a separate feature.
 - Treatment advice must be checked against the product label or the local agriculture officer.
+
+## Farm assistant
+
+Run Ollama on the same machine as FastAPI, pull the multimodal model with
+`ollama pull gemma3:4b`, and keep Ollama serving on port 11434. The backend
+uses local inference without an API key. Set FARM_MODEL in backend/.env to
+select another installed Ollama model supporting images and structured output.
+Start MongoDB, the backend and frontend as described above. Open the home page,
+sign in (or register the first owner), and send text or attach a crop photo.
+
+Try “நான் ஒட்டன்சத்திரத்தில் வெள்ளரி பயிரிடுகிறேன்”, then ask for cucumber prices.
+The assistant extracts farmer-reported facts with exact message excerpts.
+Check My farm, edit a detail, and reload. The latest stored location drives
+outdoor weather and stored crops drive recent mandi quotes. Lookups may have
+missing coverage. Photo observations remain attributed to the AI.
+
+Authenticated API routes under /api/farm include POST /chat (multipart message
+and optional photo), GET /dashboard, GET /memory, PATCH /memory/{id} (value and
+revision), and DELETE /memory/{id}?revision=N. Revisions protect concurrent
+changes. Memory retains up to 500 facts and the latest 40 conversation turns.
+Model failures return 503 before any turn is committed. Photos are resized for
+local inference and are not persisted. Crop references currently come from the
+bundled disease catalogue. Run python -m pytest -q in backend for the API tests.
