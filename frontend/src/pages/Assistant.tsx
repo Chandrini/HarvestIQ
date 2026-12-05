@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import VoiceInput from "../components/VoiceInput";
 import { Link } from "react-router-dom";
 import { API_URL, readError } from "../shared/api";
 
@@ -16,10 +17,14 @@ export default function Assistant() {
   const [dashboard, setDashboard] = useState<Dashboard>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [draft, setDraft] = useState("");
+  const [voiceActive, setVoiceActive] = useState(false);
   const [refresh, setRefresh] = useState(0);
   function signOut() {
     sessionStorage.removeItem("farmToken");
     setToken("");
+    setDraft("");
+    setVoiceActive(false);
     setDashboard(undefined);
   }
   useEffect(() => {
@@ -38,6 +43,7 @@ export default function Assistant() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (voiceActive || busy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "login";
@@ -59,6 +65,7 @@ export default function Assistant() {
         if (res.status === 401) signOut();
         if (!res.ok) throw await readError(res);
         form.reset();
+        setDraft("");
         setRefresh(n => n + 1);
       }
     } catch (err) { setError(String(err)); }
@@ -92,9 +99,10 @@ export default function Assistant() {
         {t.ai_observations.map((s, j) => <small key={j}>Photo observation · {s} </small>)}
       </article>)}
       <form onSubmit={submit} className="grid gap-3">
-        <textarea name="message" aria-label="Message" placeholder="Ask in Tamil, Tanglish or English" maxLength={4000} />
+        <VoiceInput disabled={busy} onActive={setVoiceActive} append={text => setDraft(old => [old.trim(), text].filter(Boolean).join(" ").slice(0, 4000))} />
+        <textarea value={draft} onChange={e => setDraft(e.target.value)} name="message" aria-label="Message" placeholder="Ask in Tamil, Tanglish or English" maxLength={4000} />
         <input name="photo" type="file" accept="image/*" aria-label="Crop photo" />
-        <button disabled={busy}>{busy ? "Working…" : "Send"}</button>
+        <button disabled={busy || voiceActive}>{busy ? "Working…" : "Send"}</button>
       </form>
       <h2 className="text-xl font-semibold">My farm</h2>
       {dashboard?.facts.map(f => <p key={f.id}>{f.kind} · {f.value} <button disabled={busy} onClick={() => edit(f)}>Edit</button></p>)}
