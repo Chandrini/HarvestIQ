@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 const NAV = [
-  { to: "/", label: "Home", ta: "முகப்பு" },
+  { to: "/", label: "Assistant", ta: "உதவியாளர்" },
   { to: "/market", label: "Prices", ta: "விலை" },
   { to: "/disease", label: "Diagnose", ta: "நோய்" },
   { to: "/weather", label: "Weather", ta: "வானிலை" },
@@ -42,7 +42,7 @@ export default function Shell() {
 
   return (
     <div data-theme={theme} className="almanac min-h-screen pb-24 md:pb-12">
-      <div className="mx-auto max-w-3xl px-4 md:px-6">
+      <div className={`mx-auto px-4 md:px-6 ${pathname === "/" ? "max-w-6xl" : "max-w-3xl"}`}>
         <div className="flex items-end justify-between border-b-2 border-ink pt-5 pb-2">
           <div>
             <p className="font-display text-2xl leading-none font-semibold tracking-tight">HarvestIQ</p>

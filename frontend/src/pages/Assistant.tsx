@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Camera, Send, Sprout } from "lucide-react";
+import "./Assistant.css";
 import type { FormEvent } from "react";
 import VoiceInput from "../components/VoiceInput";
 import { Link } from "react-router-dom";
@@ -19,6 +23,7 @@ export default function Assistant() {
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [photoName, setPhotoName] = useState("");
   const [draft, setDraft] = useState("");
   const [voiceActive, setVoiceActive] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -70,6 +75,7 @@ export default function Assistant() {
         if (!res.ok) throw await readError(res);
         setLastReply(await res.json());
         form.reset();
+        setPhotoName("");
         setDraft("");
         setRefresh(n => n + 1);
       }
@@ -92,34 +98,34 @@ export default function Assistant() {
   const history = dashboard?.history ?? [];
   const turns = lastReply && lastReply.revision > (dashboard?.revision ?? -1) ? [...history, lastReply] : history;
   const weather = dashboard?.weather;
-  return <section className="my-6 space-y-4">
-    <h1 className="text-2xl font-semibold">Farm assistant</h1>
+  return <section className="farm-workspace">
+    <header className="farm-cover"><div><span lang="ta">பண்ணை உதவியாளர்</span><h1>Farm assistant</h1></div></header>
     {error && <p role="alert">{error}</p>}
-    {!token ? <form onSubmit={submit} className="grid gap-3">
+    {!token ? <form onSubmit={submit} className="farm-login grid gap-3">
       <label>Email <input name="email" type="email" required /></label>
       <label>Password <input name="password" type="password" required minLength={8} /></label>
       <button disabled={busy} value="login">Sign in</button>
       <button disabled={busy} value="register">Register first farm owner</button>
-    </form> : <>
-      {turns.slice(-5).map((t, i) => <article key={i} className="border-b py-2">
-        <strong>{t.message || "Crop photo"}</strong><p className="whitespace-pre-wrap">{t.reply}</p>
+    </form> : <div className="farm-columns"><div className="farm-chat">
+      {turns.slice(-5).map((t, i) => <article key={i} className="farm-turn">
+        <p className="farm-question">{t.message || "Crop photo"}</p><p className="farm-byline"><Sprout size={16}/> HarvestIQ</p><div className="farm-answer"><Markdown remarkPlugins={[remarkGfm]}>{t.reply}</Markdown></div>
         {t.ai_observations.map((s, j) => <small key={j}>Photo observation · {s} </small>)}
       </article>)}
-      <form onSubmit={submit} className="grid gap-3">
+      <form onSubmit={submit} className="farm-composer">
         {sending && <p role="status">Waiting for the local assistant. Keep this page open.</p>}
         <VoiceInput disabled={busy} onActive={setVoiceActive} append={text => setDraft(old => [old.trim(), text].filter(Boolean).join(" ").slice(0, 4000))} />
         <textarea value={draft} onChange={e => setDraft(e.target.value)} name="message" aria-label="Message" placeholder="Ask in Tamil, Tanglish or English" maxLength={4000} />
-        <input name="photo" type="file" accept="image/*" aria-label="Crop photo" />
-        <button disabled={busy || voiceActive}>{busy ? "Working…" : "Send"}</button>
+        <div className="farm-actions"><label className="farm-photo"><Camera size={18}/>{photoName || "Add crop photo"}<input name="photo" type="file" accept="image/*" onChange={e => setPhotoName(e.target.files?.[0]?.name || "")} /></label>
+        <button className="farm-send" disabled={busy || voiceActive || (!draft.trim() && !photoName)}><Send size={16}/>{busy ? "Working…" : "Send"}</button></div>
       </form>
-      <h2 className="text-xl font-semibold">My farm</h2>
-      {dashboard?.facts.map(f => <p key={f.id}>{f.kind} · {f.value} <button disabled={busy} onClick={() => edit(f)}>Edit</button></p>)}
+      </div><aside className="farm-summary"><h2>My farm</h2>{dashboard && !dashboard.facts.length && <p>Tell the assistant what you grow to start your farm profile.</p>}
+      {dashboard?.facts.map(f => <p key={f.id}><small>{f.kind}</small> <b>{f.value}</b> <button disabled={busy} onClick={() => edit(f)}>Edit</button></p>)}
       {weather?.data && <p>{weather.place} · {weather.data.current.temperature_2m} °C · {weather.data.current.relative_humidity_2m}% humidity · Open-Meteo · {weather.data.current.time}</p>}
       {weather?.status && <p>Weather · {weather.status.replaceAll("_", " ")}</p>}
       {dashboard?.prices.map(p => <div key={p.commodity}><strong>{p.commodity} · {p.demo ? "Demo" : "Agmarknet"}</strong>
         {p.markets.length ? p.markets.map(m => <p key={m.market + m.date}>{m.market} · ₹{m.modal_per_kg}/kg · {m.date}</p>) : <p>No recent quotes available.</p>}</div>)}
       <button disabled={busy} onClick={signOut}>Sign out</button>
-    </>}
+    </aside></div>}
     <p><Link to="/today">Open today’s overview</Link></p>
   </section>;
 }
