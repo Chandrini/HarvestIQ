@@ -50,7 +50,7 @@ async def model(prompt, context, images=None, schema=None):
     message = {"role": "user", "content": json.dumps(context, ensure_ascii=False)}
     if images:
         message["images"] = images
-    body = {"model": get_settings().farm_model, "stream": False, "think": False,
+    body = {"model": get_settings().farm_model, "stream": False,
             "messages": [{"role": "system", "content": prompt}, message]}
     if schema:
         body["format"] = schema.model_json_schema()
@@ -62,6 +62,12 @@ async def model(prompt, context, images=None, schema=None):
             if not value:
                 raise ValueError("Empty model reply")
             return schema.model_validate_json(value) if schema else value
+    except httpx.TimeoutException as exc:
+        raise HTTPException(504, "Ollama took over two minutes to respond. Try a shorter message.") from exc
+    except httpx.ConnectError as exc:
+        raise HTTPException(503, "Cannot connect to Ollama. Open Ollama and retry.") from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(503, f"Ollama rejected the request (HTTP {exc.response.status_code}). Check ollama list.") from exc
     except (httpx.HTTPError, KeyError, ValueError, ValidationError) as exc:
         raise HTTPException(503, "Local assistant unavailable or invalid response. Check Ollama and retry.") from exc
 
