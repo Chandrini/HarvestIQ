@@ -52,7 +52,7 @@ export default function Market() {
   const home = compare?.markets.find((m) => m.is_home_district);
 
   return (
-    <div className="pb-10">
+    <div className="field-page field-market">
       <PageTitle
         en="Mandi prices"
         ta="சந்தை விலை"

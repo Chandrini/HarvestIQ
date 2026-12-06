@@ -35,7 +35,7 @@ export default function DiseaseDetection() {
   };
 
   return (
-    <div className="pb-10">
+    <div className="field-page field-doctor">
       <PageTitle
         en="Crop doctor"
         ta="நோய் கண்டறிதல்"

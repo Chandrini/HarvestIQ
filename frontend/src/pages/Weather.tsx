@@ -41,7 +41,7 @@ export default function Weather() {
   const rainToday = w?.daily.precipitation_probability_max[0] ?? 0;
 
   return (
-    <div className="pb-10">
+    <div className="field-page field-weather">
       <PageTitle en="Weather" ta="வானிலை" note={`Forecast for ${position ? "your current location" : FARM_NAME + " (configured default)"}, from Open-Meteo.`} />
 
       <button className="min-h-12 border border-ink px-5" onClick={locate} disabled={locating}>

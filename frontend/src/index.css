@@ -43,3 +43,63 @@ body {
 @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
 .sweep { animation: sweep 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sweep { animation: none; } }
+
+/* Companion screens use the assistant's paper, forest green and photo treatment. */
+.almanac:has(.field-page) {
+  --color-paper: #f6f5ef;
+  --color-paper-2: #eaf0e6;
+  --color-rule: #d5dcd0;
+  --color-ink: #172f24;
+  --color-muted: #546351;
+  --color-accent: #285837;
+}
+.field-page {
+  --cover-image: url("/bg/farmland.jpg");
+  display: grid;
+  gap: 18px;
+  padding: 24px 0 36px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.field-market { --cover-image: url("/bg/produce.webp"); }
+.field-doctor { --cover-image: url("/bg/foliage.webp"); }
+.field-weather { --cover-image: url("/bg/clouds.jpg"); }
+.field-cover {
+  grid-column: 1 / -1;
+  color: white;
+  padding: clamp(20px, 3vw, 32px);
+  min-height: 166px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  border-radius: 12px;
+  background: linear-gradient(90deg,#112b20f5 0%,#142c21dc 47%,#172d2440),var(--cover-image) center / cover;
+}
+.field-page > :is(section, article), .field-market > [role=tablist] {
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  padding: clamp(16px, 2.5vw, 28px);
+}
+.field-page > button { justify-self: start; margin-top: 0; }
+.field-page button:not([role=tab]), .field-page img, .field-today section a { border-radius: 8px; }
+.field-page button:focus-visible, .field-page a:focus-visible { outline: 3px solid #458359; outline-offset: 2px; }
+.field-market > [role=tablist] { margin: 0; padding: 8px; }
+.field-market [role=tablist] > div { gap: 4px; border: 0; }
+.field-market [role=tab] { border: 0; border-radius: 7px; padding: 0 16px; margin: 0; }
+.field-market [role=tab][aria-selected=true], .field-weather > button:first-of-type { background: #244d32; color: white; }
+.field-market section [role=group] { border-radius: 8px; }
+.field-page dl { background: #f3f6ef; border-radius: 8px; }
+.field-doctor button.bg-ink { background: #244d32; }
+.field-weather [role=table] { overflow-x: auto; }
+.field-weather [role=row] { min-width: 330px; }
+.field-today section:last-child > a { border: 0; padding: 0; }
+@media (min-width: 820px) {
+  .field-today, .field-weather { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .field-today section:last-child, .field-weather > :not(section), .field-weather section:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .field-page { gap: 12px; padding-top: 14px; }
+  .field-cover { min-height: 140px; }
+}
