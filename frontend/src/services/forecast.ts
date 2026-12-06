@@ -64,10 +64,10 @@ export type Week = {
   daily: Forecast["daily"] & { precipitation_sum: number[]; et0_fao_evapotranspiration: number[] };
 };
 
-export async function getWeek(): Promise<Week> {
+export async function getWeek(latitude = LAT, longitude = LON): Promise<Week> {
   const q = new URLSearchParams({
-    latitude: LAT,
-    longitude: LON,
+    latitude,
+    longitude,
     current: "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
     hourly: "temperature_2m,precipitation_probability,wind_speed_10m",
     daily:
