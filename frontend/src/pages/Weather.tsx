@@ -11,17 +11,43 @@ export default function Weather() {
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
 
+  const [position, setPosition] = useState<GeolocationCoordinates>();
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  function locate() {
+    setLocationError("");
+    if (!navigator.geolocation) { setLocationError("Location is unavailable in this browser."); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setPosition(coords);
+      setLocating(false);
+    }, () => {
+      setLocating(false);
+      setLocationError("Could not get your location. Allow location access in browser settings and retry.");
+    }, { timeout: 15000, maximumAge: 60000 });
+  }
+
   useEffect(() => {
+    let active = true;
+    setW(null);
     setFailed(false);
-    getWeek().then(setW).catch(() => setFailed(true));
-  }, [tries]);
+    getWeek(position?.latitude.toString(), position?.longitude.toString())
+      .then(result => { if (active) setW(result); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [tries, position]);
 
   const hours = w ? todaysHours(w) : [];
   const rainToday = w?.daily.precipitation_probability_max[0] ?? 0;
 
   return (
     <div className="pb-10">
-      <PageTitle en="Weather" ta="வானிலை" note={`Forecast for ${FARM_NAME}, from Open-Meteo.`} />
+      <PageTitle en="Weather" ta="வானிலை" note={`Forecast for ${position ? "your current location" : FARM_NAME + " (configured default)"}, from Open-Meteo.`} />
+
+      <button className="min-h-12 border border-ink px-5" onClick={locate} disabled={locating}>
+        {locating ? "Finding location…" : "Use my current location"}
+      </button>
+      {locationError && <p role="alert">{locationError}</p>}
 
       {failed && (
         <>
