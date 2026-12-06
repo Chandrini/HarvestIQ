@@ -102,3 +102,9 @@ async def test_coverage_empty_without_configured_commodities(client):
     response = await client.get("/api/prices/coverage")
     assert response.status_code == 200
     assert response.json() == {"state": "Tamil Nadu", "commodities": []}
+
+
+async def test_two_recent_quotes_do_not_imply_a_weekly_change(db):
+    await upsert_prices(db, [rec(date="2026-11-27"), rec(date="2026-11-29")])
+    trend = await price_trend(db, "Tomato", today=TODAY)
+    assert trend["change_7d_pct"] is None

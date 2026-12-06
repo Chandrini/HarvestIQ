@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from statistics import mean, median
 
 from pymongo import UpdateOne
@@ -55,10 +55,10 @@ async def compare_markets(
     today: date | None = None,
 ) -> dict:
     """Rank markets by latest modal price. Stale markets are excluded, not averaged in."""
-    today = today or date.today()
+    today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     cutoff = (today - timedelta(days=max_age_days)).isoformat()
     docs = await db.mandi_prices.find(
-        {"commodity": commodity, "date": {"$gte": cutoff}}
+        {"commodity": commodity, "date": {"$gte": cutoff, "$lte": today.isoformat()}}
     ).to_list(5000)
 
     latest: dict[tuple, str] = {}
@@ -91,8 +91,8 @@ async def compare_markets(
 
 async def price_trend(db, commodity: str, market: str | None = None, days: int = 30,
                       today: date | None = None) -> dict:
-    today = today or date.today()
-    q: dict = {"commodity": commodity, "date": {"$gte": (today - timedelta(days=days)).isoformat()}}
+    today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    q: dict = {"commodity": commodity, "date": {"$gte": (today - timedelta(days=days)).isoformat(), "$lte": today.isoformat()}}
     if market:
         q["market"] = market
     docs = await db.mandi_prices.find(q).to_list(20000)
@@ -110,9 +110,8 @@ async def price_trend(db, commodity: str, market: str | None = None, days: int =
     if len(series) >= 2:
         last = series[-1]
         base_date = (date.fromisoformat(last["date"]) - timedelta(days=7)).isoformat()
-        past = [s for s in series if s["date"] <= base_date]
-        ref = past[-1] if past else series[0]
-        if ref is not last:
+        ref = next((s for s in series if s["date"] == base_date), None)
+        if ref is not None:
             change = round((last["modal_per_quintal"] - ref["modal_per_quintal"])
                            / ref["modal_per_quintal"] * 100, 1)
             signal = "rising" if change > 3 else "falling" if change < -3 else "steady"
