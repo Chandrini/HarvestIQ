@@ -92,7 +92,7 @@ async def chat(message: str = Form("", max_length=4000), photo: UploadFile | Non
         "Understand Tamil, Tanglish and English. Extract only explicit facts about the speaker's own farm "
         "from this message. Quote exact evidence. Exclude guesses, hypotheticals, questions and other farms. "
         "Use English commodity and town names for lookup. Resolve relative harvest dates against time. "
-        "Use current facts over history. Select relevant tools. Describe only visible photo observations.",
+        "Save location only when the farmer explicitly identifies the farm location. A current visit or device location is not a farm fact. Use current facts over history. Select relevant tools. Describe only visible photo observations.",
         context, images, agent.Plan)
     facts = list(farm["facts"])
     added = []
