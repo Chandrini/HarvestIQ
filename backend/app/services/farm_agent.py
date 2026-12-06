@@ -47,11 +47,16 @@ def photo_bytes(data):
 
 
 async def model(prompt, context, images=None, schema=None):
-    message = {"role": "user", "content": json.dumps(context, ensure_ascii=False)}
+    current = context["message"] or "Please inspect the attached crop photo."
+    background = {k: v for k, v in context.items() if k != "message"}
+    message = {"role": "user", "content": current}
     if images:
         message["images"] = images
-    body = {"model": get_settings().farm_model, "stream": False,
-            "messages": [{"role": "system", "content": prompt}, message]}
+    body = {"model": get_settings().farm_model, "stream": False, "messages": [
+        {"role": "system", "content": prompt},
+        {"role": "user", "content": "Farm context for reference:\n" + json.dumps(background, ensure_ascii=False)},
+        message,
+    ]}
     if schema:
         body["format"] = schema.model_json_schema()
     try:
@@ -77,10 +82,14 @@ async def weather(place):
         return {"status": "location_needed"}
     try:
         async with httpx.AsyncClient(timeout=8) as client:
+            town, _, district = place.partition(",")
             geo = await client.get("https://geocoding-api.open-meteo.com/v1/search",
-                                   params={"name": place, "count": 5, "countryCode": "IN"})
+                                   params={"name": town.strip(), "count": 10, "countryCode": "IN"})
             geo.raise_for_status()
             matches = geo.json().get("results", [])
+            if district.strip():
+                district_key = district.strip().casefold().removesuffix(" district")
+                matches = [r for r in matches if (r.get("admin2") or "").casefold().removesuffix(" district") == district_key]
             if len(matches) != 1:
                 return {"status": "clarify_location", "matches": [r["name"] for r in matches]}
             point = matches[0]
@@ -104,6 +113,17 @@ async def market(db, crop):
 
 
 def knowledge(crop):
+    if crop.strip().casefold() in {"cucumber", "cucumbers"}:
+        return {
+            "source": "University of Minnesota Extension",
+            "url": "https://apps.extension.umn.edu/garden/diagnose/plant/vegetable/cucumber/leavesdiscolored.html",
+            "entries": [
+                "Yellow spots alone do not identify a nutrient deficiency or justify changing fertilizer.",
+                "Check whether spots stop at leaf veins. Look underneath the same spots for grey fuzzy growth.",
+                "Fine pale speckles can indicate mite feeding. Inspect leaf undersides for mites or fine webbing.",
+                "Ask for a clear view of both sides of an affected leaf before narrowing the cause.",
+            ],
+        }
     return {"source": "HarvestIQ crop reference", "entries": [
         {key: entry.get(key) for key in ("disease", "symptoms", "prevention")}
         for entry in DISEASE_DB.values() if crop and entry.get("crop", "").casefold() == crop.casefold()]}

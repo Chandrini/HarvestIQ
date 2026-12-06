@@ -57,3 +57,31 @@ async def test_invalid_photo_and_model_failure_leave_memory_intact(client, monke
     monkeypatch.setattr(agent, "model", offline)
     assert (await client.post("/api/farm/chat", headers=headers, data={"message": "Hello"})).status_code == 503
     assert (await client.get("/api/farm/memory", headers=headers)).json()["revision"] == 0
+
+
+async def test_symptom_followup_uses_current_turn_without_replaying_old_reply(client, db, monkeypatch):
+    headers = await login(client)
+    await db.farms.insert_one({
+        "_id": "farm@example.org", "revision": 1,
+        "facts": [{"id": str(i), "kind": kind, "value": value, "source": "farmer_reported"}
+                  for i, (kind, value) in enumerate([
+                      ("crop", "Cucumber"), ("location", "Vadipatti"), ("location", "Madurai")])],
+        "history": [{"message": "I'm in Vadipatti, Madurai", "reply": "Tool: fabricated forecast",
+                     "ai_observations": ["Pale areas on leaf"]}],
+    })
+    message = "I'm working in polyhouse. My cucumber has yellow spots. What fertilsers should I use?"
+
+    async def fake(prompt, context, images=None, schema=None):
+        assert context["message"] == message
+        assert "fabricated forecast" not in str(context)
+        if schema:
+            return agent.Plan()
+        assert context["tools"]["crop_health"]["entries"]
+        assert context["previous_photo_observations"] == ["Pale areas on leaf"]
+        return "Check the underside of the spotted leaf."
+
+    monkeypatch.setattr(agent, "model", fake)
+    response = await client.post("/api/farm/chat", headers=headers, data={"message": message})
+    assert response.status_code == 200, response.text
+    facts = (await client.get("/api/farm/memory", headers=headers)).json()["facts"]
+    assert [f["value"] for f in facts if f["kind"] == "location"] == ["Vadipatti, Madurai"]
