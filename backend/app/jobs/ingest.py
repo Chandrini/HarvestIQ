@@ -84,4 +84,4 @@ if __name__ == "__main__":
     result = asyncio.run(run())
     print(result)
     if result["failed"]:
-        sys.exit(1)  # make the scheduled job show red instead of failing silently
+        sys.exit(75)  # Feed request failed after retries. Allow a second runner to try.
