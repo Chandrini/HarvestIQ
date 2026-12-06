@@ -71,3 +71,24 @@ async def test_rejects_oversize(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_upload_mb", 0)
     r = await client.post("/api/disease/predict", files={"file": ("a.png", png(), "image/png")})
     assert r.status_code == 413
+
+
+async def test_scan_filters_unrelated_sources(client, monkeypatch):
+    import io
+    from PIL import Image
+    from app.services import farm_agent, crop_scan
+
+    async def inspect(prompt, context, images=None, schema=None):
+        assert images and schema is crop_scan.Inspection
+        return crop_scan.Inspection(crop="Cucumber", observations=["Yellow patches"],
+            status="possible_issue", possibilities=[crop_scan.Finding(name="Downy mildew",
+            reason="Angular patches", reference_ids=["cucumber-mildew", "amla-rust", "invented"])],
+            next_checks=["Inspect underside"])
+
+    monkeypatch.setattr(farm_agent, "model", inspect)
+    photo = io.BytesIO()
+    Image.new("RGB", (32, 32)).save(photo, "PNG")
+    res = await client.post("/api/disease/scan", data={"crop": "Cucumber"},
+                            files={"file": ("leaf.png", photo.getvalue(), "image/png")})
+    assert res.status_code == 200, res.text
+    assert [r["id"] for r in res.json()["references"]] == ["cucumber-mildew"]
