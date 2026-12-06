@@ -3,7 +3,7 @@ import { env, pipeline } from "@huggingface/transformers";
 env.allowLocalModels = false;
 if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
 
-const load = () => pipeline("automatic-speech-recognition", "Xenova/whisper-base", {
+const load = () => pipeline("automatic-speech-recognition", "Xenova/whisper-small", {
   device: "wasm", dtype: "q8",
 });
 let recognizer: ReturnType<typeof load> | undefined;
