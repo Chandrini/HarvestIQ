@@ -15,6 +15,8 @@ type Dashboard = {
 export default function Assistant() {
   const [token, setToken] = useState(() => sessionStorage.getItem("farmToken") || "");
   const [dashboard, setDashboard] = useState<Dashboard>();
+  const [lastReply, setLastReply] = useState<(Turn & { revision: number })>();
+  const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
@@ -26,6 +28,7 @@ export default function Assistant() {
     setDraft("");
     setVoiceActive(false);
     setDashboard(undefined);
+    setLastReply(undefined);
   }
   useEffect(() => {
     if (!token) return;
@@ -58,18 +61,20 @@ export default function Assistant() {
         sessionStorage.setItem("farmToken", key);
         setToken(key);
       } else {
+        setSending(true);
         const photo = data.get("photo");
         if (photo instanceof File && !photo.size) data.delete("photo");
         const res = await fetch(API_URL + "/api/farm/chat", { method: "POST",
           headers: { Authorization: "Bearer " + token }, body: data });
         if (res.status === 401) signOut();
         if (!res.ok) throw await readError(res);
+        setLastReply(await res.json());
         form.reset();
         setDraft("");
         setRefresh(n => n + 1);
       }
     } catch (err) { setError(String(err)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setSending(false); }
   }
   async function edit(f: Fact) {
     const value = window.prompt("Correct this farm detail", f.value)?.trim();
@@ -84,6 +89,8 @@ export default function Assistant() {
     } catch (err) { setError(String(err)); }
     finally { setBusy(false); setRefresh(n => n + 1); }
   }
+  const history = dashboard?.history ?? [];
+  const turns = lastReply && lastReply.revision > (dashboard?.revision ?? -1) ? [...history, lastReply] : history;
   const weather = dashboard?.weather;
   return <section className="my-6 space-y-4">
     <h1 className="text-2xl font-semibold">Farm assistant</h1>
@@ -94,11 +101,12 @@ export default function Assistant() {
       <button disabled={busy} value="login">Sign in</button>
       <button disabled={busy} value="register">Register first farm owner</button>
     </form> : <>
-      {dashboard?.history.slice(-5).map((t, i) => <article key={i} className="border-b py-2">
+      {turns.slice(-5).map((t, i) => <article key={i} className="border-b py-2">
         <strong>{t.message || "Crop photo"}</strong><p className="whitespace-pre-wrap">{t.reply}</p>
         {t.ai_observations.map((s, j) => <small key={j}>Photo observation · {s} </small>)}
       </article>)}
       <form onSubmit={submit} className="grid gap-3">
+        {sending && <p role="status">Waiting for the local assistant. Keep this page open.</p>}
         <VoiceInput disabled={busy} onActive={setVoiceActive} append={text => setDraft(old => [old.trim(), text].filter(Boolean).join(" ").slice(0, 4000))} />
         <textarea value={draft} onChange={e => setDraft(e.target.value)} name="message" aria-label="Message" placeholder="Ask in Tamil, Tanglish or English" maxLength={4000} />
         <input name="photo" type="file" accept="image/*" aria-label="Crop photo" />
