@@ -42,7 +42,12 @@ async def test_chat_photo_history_dashboard_correction(client, monkeypatch):
     assert (await client.patch(url, headers=headers, json=change)).status_code == 200
     assert (await client.patch(url, headers=headers, json=change)).status_code == 409
     assert (await client.get("/api/farm/dashboard", headers=headers)).json()["prices"][0]["commodity"] == "Coconut"
+    persisted = (await client.get("/api/farm/memory", headers=headers)).json()
+    assert persisted["facts"][0]["source"] == "farmer_edited"
+    assert (await client.delete(url + "?revision=1", headers=headers)).status_code == 409
     assert (await client.delete(url + "?revision=2", headers=headers)).status_code == 200
+    assert (await client.get("/api/farm/memory", headers=headers)).json()["facts"] == []
+    assert (await client.get("/api/farm/dashboard", headers=headers)).json()["prices"] == []
 
 
 async def test_invalid_photo_and_model_failure_leave_memory_intact(client, monkeypatch):

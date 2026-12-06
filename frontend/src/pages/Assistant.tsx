@@ -82,16 +82,22 @@ export default function Assistant() {
     } catch (err) { setError(String(err)); }
     finally { setBusy(false); setSending(false); }
   }
-  async function edit(f: Fact) {
-    const value = window.prompt("Correct this farm detail", f.value)?.trim();
+  async function updateFact(f: Fact, remove = false) {
+    if (remove && !window.confirm("Remove “" + f.value + "” from your saved farm details?")) return;
+    const value = remove ? f.value : window.prompt("Correct this farm detail", f.value)?.trim();
     if (!value || !dashboard) return;
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(API_URL + "/api/farm/memory/" + f.id, { method: "PATCH",
+      const res = await fetch(API_URL + "/api/farm/memory/" + f.id + (remove ? "?revision=" + dashboard.revision : ""), { method: remove ? "DELETE" : "PATCH",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: dashboard.revision, value }) });
+        body: remove ? undefined : JSON.stringify({ revision: dashboard.revision, value }) });
       if (!res.ok) throw await readError(res);
+      const saved = await res.json();
+      setDashboard(old => old && ({
+        ...old, revision: saved.revision,
+        facts: old.facts.filter(item => item.id !== f.id).concat(remove ? [] : [saved.fact]),
+      }));
     } catch (err) { setError(String(err)); }
     finally { setBusy(false); setRefresh(n => n + 1); }
   }
@@ -119,7 +125,7 @@ export default function Assistant() {
         <button className="farm-send" disabled={busy || voiceActive || (!draft.trim() && !photoName)}><Send size={16}/>{busy ? "Working…" : "Send"}</button></div>
       </form>
       </div><aside className="farm-summary"><h2>My farm</h2>{dashboard && !dashboard.facts.length && <p>Tell the assistant what you grow to start your farm profile.</p>}
-      {dashboard?.facts.map(f => <p key={f.id}><small>{f.kind}</small> <b>{f.value}</b> <button disabled={busy} onClick={() => edit(f)}>Edit</button></p>)}
+      {dashboard?.facts.map(f => <p key={f.id}><small>{f.kind} · {f.source === "farmer_edited" ? "Edited by you" : f.source === "farmer_reported" ? "Reported by you" : "Saved detail"}</small> <b>{f.value}</b> <button disabled={busy} onClick={() => updateFact(f)}>Edit</button> <button disabled={busy} onClick={() => updateFact(f, true)}>Remove</button></p>)}
       {weather?.data && <p>{weather.place} · {weather.data.current.temperature_2m} °C · {weather.data.current.relative_humidity_2m}% humidity · Open-Meteo · {weather.data.current.time}</p>}
       {weather?.status && <p>Weather · {weather.status.replaceAll("_", " ")}</p>}
       {dashboard?.prices.map(p => <div key={p.commodity}><strong>{p.commodity} · {p.demo ? "Demo" : "Agmarknet"}</strong>

@@ -1,3 +1,4 @@
+import Sky from "./Sky";
 import { describe } from "../../services/forecast";
 import type { Week as WeekData } from "../../services/forecast";
 
@@ -17,7 +18,7 @@ export default function Week({ week }: { week: WeekData }) {
           <span role="cell" className="text-sm font-medium">
             {i === 0 ? "Today" : new Date(t + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short" })}
           </span>
-          <span role="cell" className="truncate text-sm">{describe(d.weather_code[i])}</span>
+          <span role="cell" className="flex flex-wrap items-center gap-1 text-sm"><Sky code={d.weather_code[i]}/>{describe(d.weather_code[i])}</span>
           <span role="cell" className="num text-right text-sm">
             {Math.round(d.temperature_2m_max[i])}° <span className="text-muted">{Math.round(d.temperature_2m_min[i])}°</span>
           </span>
