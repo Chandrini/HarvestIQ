@@ -1,4 +1,5 @@
-import { hourLabel } from "../../services/forecast";
+import Sky from "./Sky";
+import { describe, hourLabel } from "../../services/forecast";
 import type { Hour } from "../../services/forecast";
 
 export default function Hourly({ hours }: { hours: Hour[] }) {
@@ -9,6 +10,7 @@ export default function Hourly({ hours }: { hours: Hour[] }) {
         {hours.map((h) => (
           <li key={h.time} className="w-[4.4rem] shrink-0 border-r border-rule px-2 py-2.5 first:pl-0 last:border-r-0">
             <p className="eyebrow">{hourLabel(h.time)}</p>
+            <span title={describe(h.code)} aria-label={describe(h.code)} role="img"><Sky code={h.code} day={h.day}/></span>
             <p className="num mt-1 text-lg font-medium">{Math.round(h.temp)}°</p>
             <p className="num text-xs text-muted">{h.rain}% rain</p>
             <p className="num text-xs text-muted">{Math.round(h.wind)} km/h</p>

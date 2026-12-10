@@ -13,6 +13,8 @@ export function shortDate(iso: string) {
 }
 
 export function daysAgo(iso: string) {
-  const d = Math.round((Date.now() - new Date(iso + "T00:00:00").getTime()) / 86_400_000);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (key: string) => today.find(p => p.type === key)?.value;
+  const d = (Date.parse(`${part("year")}-${part("month")}-${part("day")}`) - Date.parse(iso)) / 86_400_000;
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
 }

@@ -18,7 +18,7 @@ export async function getForecast(): Promise<Forecast> {
   const q = new URLSearchParams({
     latitude: LAT,
     longitude: LON,
-    current: "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+    current: "is_day,temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     timezone: "auto",
     forecast_days: "4",
@@ -28,16 +28,17 @@ export async function getForecast(): Promise<Forecast> {
   return res.json() as Promise<Forecast>;
 }
 
-export function describe(code: number): string {
+export function describe(code: number) {
   if (code === 0) return "Clear";
-  if (code <= 2) return "Partly cloudy";
+  if (code === 1 || code === 2) return "Partly cloudy";
   if (code === 3) return "Overcast";
   if (code === 45 || code === 48) return "Fog";
   if (code >= 51 && code <= 57) return "Drizzle";
   if (code >= 61 && code <= 67) return "Rain";
   if (code >= 80 && code <= 82) return "Showers";
   if (code >= 95) return "Thunderstorm";
-  return "Cloudy";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Snow";
+  return "Unknown";
 }
 
 /** Plain rules of thumb for field work. Not agronomist advice. */
@@ -54,9 +55,11 @@ export function fieldNote(f: Forecast): string {
 
 // ---- Full week, used by the Weather page ----
 export type Week = {
-  current: Forecast["current"] & { time: string };
+  current: Forecast["current"] & { time: string; is_day: number };
   hourly: {
     time: string[];
+    weather_code: number[];
+    is_day: number[];
     temperature_2m: number[];
     precipitation_probability: number[];
     wind_speed_10m: number[];
@@ -64,12 +67,12 @@ export type Week = {
   daily: Forecast["daily"] & { precipitation_sum: number[]; et0_fao_evapotranspiration: number[] };
 };
 
-export async function getWeek(): Promise<Week> {
+export async function getWeek(latitude = LAT, longitude = LON): Promise<Week> {
   const q = new URLSearchParams({
-    latitude: LAT,
-    longitude: LON,
-    current: "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
-    hourly: "temperature_2m,precipitation_probability,wind_speed_10m",
+    latitude,
+    longitude,
+    current: "is_day,temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+    hourly: "weather_code,is_day,temperature_2m,precipitation_probability,wind_speed_10m",
     daily:
       "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,et0_fao_evapotranspiration",
     timezone: "auto",
@@ -80,7 +83,7 @@ export async function getWeek(): Promise<Week> {
   return res.json() as Promise<Week>;
 }
 
-export type Hour = { time: string; temp: number; rain: number; wind: number; ok: boolean };
+export type Hour = { code: number; day: boolean; time: string; temp: number; rain: number; wind: number; ok: boolean };
 
 /** Hours from now until 7 pm today. "ok" = calm and dry enough to spray (wind < 15 km/h, rain chance < 30%). */
 export function todaysHours(w: Week): Hour[] {
@@ -89,6 +92,8 @@ export function todaysHours(w: Week): Hour[] {
   return w.hourly.time
     .map((time, i) => ({
       time,
+      code: w.hourly.weather_code[i],
+      day: Boolean(w.hourly.is_day[i]),
       temp: w.hourly.temperature_2m[i],
       rain: w.hourly.precipitation_probability[i] ?? 0,
       wind: w.hourly.wind_speed_10m[i],

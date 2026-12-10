@@ -1,7 +1,8 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 const NAV = [
-  { to: "/", label: "Home", ta: "முகப்பு" },
+  { to: "/today", label: "Today", ta: "இன்று" },
+  { to: "/", label: "Assistant", ta: "உதவியாளர்" },
   { to: "/market", label: "Prices", ta: "விலை" },
   { to: "/disease", label: "Diagnose", ta: "நோய்" },
   { to: "/weather", label: "Weather", ta: "வானிலை" },
@@ -13,7 +14,7 @@ function BottomBar() {
       className={`fixed inset-x-0 bottom-0 z-[1000] border-t border-ink bg-paper md:hidden`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto grid max-w-3xl grid-cols-4">
+      <ul className="mx-auto grid max-w-3xl grid-cols-5">
         {NAV.map((n) => (
           <li key={n.to}>
             <NavLink
@@ -35,14 +36,14 @@ function BottomBar() {
 
 export default function Shell() {
   const { pathname } = useLocation();
-  const theme = pathname === "/" || pathname === "/weather" ? "home" : "farm"; // green pages vs brown pages
+  const theme = pathname === "/" || pathname === "/today" || pathname === "/weather" ? "home" : "farm"; // green pages vs brown pages
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "short", day: "numeric", month: "short", year: "numeric",
   });
 
   return (
     <div data-theme={theme} className="almanac min-h-screen pb-24 md:pb-12">
-      <div className="mx-auto max-w-3xl px-4 md:px-6">
+      <div className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="flex items-end justify-between border-b-2 border-ink pt-5 pb-2">
           <div>
             <p className="font-display text-2xl leading-none font-semibold tracking-tight">HarvestIQ</p>

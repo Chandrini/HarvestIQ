@@ -24,6 +24,11 @@ export default function Coverage() {
           <p className="mt-2 text-sm text-muted">
             Stored Agmarknet reports for {coverage.state}. Dates show the latest report for each crop.
           </p>
+          <p className="mt-2 text-sm text-muted">
+            Last successful feed sync: {coverage.last_successful_sync
+              ? new Date(coverage.last_successful_sync).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST"
+              : "Not recorded yet"}
+          </p>
           {coverage.commodities.length === 0 ? (
             <p className="mt-2 text-sm text-muted">No reports stored yet.</p>
           ) : (

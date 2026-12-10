@@ -1,3 +1,5 @@
+import FarmOverview from "../features/home/FarmOverview";
+import PageTitle from "../components/ui/PageTitle";
 import { Link } from "react-router-dom";
 import PricesToday from "../features/home/PricesToday";
 import Today from "../features/home/Today";
@@ -10,17 +12,16 @@ function greeting() {
 }
 
 export default function Dashboard() {
+  const token = sessionStorage.getItem("farmToken");
   const g = greeting();
   const date = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="pb-10">
-      <header className="border-b border-rule pt-8 pb-5">
-        <p className="font-tamil text-sm text-muted">{g.ta}</p>
-        <h1 className="font-display text-5xl leading-none font-medium tracking-tight md:text-6xl">{g.en}.</h1>
-        <p className="mt-3 text-[15px] text-muted">{date}. Here is what the farm needs to know today.</p>
-      </header>
+    <div className="field-page field-today">
+      <PageTitle en={g.en} ta={g.ta} note={date} />
 
+      {token ? <FarmOverview key={token} token={token} /> : <>
+      <Link to="/" className="underline">Sign in for your farm overview</Link>
       <section className="pt-7">
         <h2 className="font-display text-2xl font-medium">Weather</h2>
         <Today />
@@ -33,6 +34,8 @@ export default function Dashboard() {
         </div>
         <PricesToday />
       </section>
+
+      </>}
 
       <section className="pt-9">
         <Link to="/disease" className="block border border-ink p-5 hover:bg-paper-2">

@@ -22,7 +22,7 @@ export async function readError(res: Response): Promise<ApiError> {
 export async function getJSON<T>(path: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`);
+    res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
   } catch {
     throw new ApiError(0, "Cannot reach the server. Is the backend running?");
   }

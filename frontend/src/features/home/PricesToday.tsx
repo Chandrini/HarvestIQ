@@ -17,7 +17,7 @@ export default function PricesToday() {
 
   if (failed) return <p className="pt-4 text-[15px] text-muted">Prices are unavailable. Is the backend running?</p>;
   if (!rows) return <p className="pt-4 text-[15px] text-muted">Loading prices…</p>;
-  if (rows.length === 0) return <p className="pt-4 text-[15px] text-muted">No recent prices yet. Run the ingest job to collect them.</p>;
+  if (rows.length === 0) return <p className="pt-4 text-[15px] text-muted">No prices reported today. See Mandi prices for earlier reports.</p>;
 
   return (
     <div className="pt-3">
