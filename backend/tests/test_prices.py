@@ -91,6 +91,7 @@ async def test_coverage_reports_distinct_home_state_markets(client, db, monkeypa
     assert response.status_code == 200
     assert response.json() == {
         "state": "Tamil Nadu",
+        "last_successful_sync": None,
         "commodities": [
             {"commodity": "Rice", "market_count": 0, "latest_date": None},
             {"commodity": "Tomato", "market_count": 2, "latest_date": "2026-11-29"},
@@ -101,7 +102,7 @@ async def test_coverage_reports_distinct_home_state_markets(client, db, monkeypa
 async def test_coverage_empty_without_configured_commodities(client):
     response = await client.get("/api/prices/coverage")
     assert response.status_code == 200
-    assert response.json() == {"state": "Tamil Nadu", "commodities": []}
+    assert response.json() == {"state": "Tamil Nadu", "commodities": [], "last_successful_sync": None}
 
 
 async def test_two_recent_quotes_do_not_imply_a_weekly_change(db):
