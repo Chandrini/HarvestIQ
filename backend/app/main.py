@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import ensure_indexes, get_db
-from app.routers import auth, disease, prices
+from app.routers import auth, disease, prices, farm
 
 log = logging.getLogger("harvestiq")
 
@@ -23,9 +23,10 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="HarvestIQ API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=get_settings().origins, allow_credentials=False,
-    allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(auth.router)
+app.include_router(farm.router)
 app.include_router(prices.router)
 app.include_router(disease.router)
 

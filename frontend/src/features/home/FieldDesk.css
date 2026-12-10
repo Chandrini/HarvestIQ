@@ -1,0 +1,14 @@
+.field-actions,.field-ledger{border:1px solid #cbd6c8;border-radius:14px;background:#fff;padding:clamp(16px,3vw,32px);color:#163426;margin:16px 0}
+.field-actions{border-top:4px solid #386745}
+.field-actions header,.field-actions>div,.field-ledger summary{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.field-actions header,.field-actions>div{justify-content:space-between}
+.field-actions h3,.field-ledger h3{font-size:1.35rem;font-weight:650}
+.field-actions>div,.field-ledger details{border-top:1px solid #dae1d7;padding:14px 0 2px;margin-top:12px}
+.field-actions section{flex:1 1 270px;min-width:0}
+.field-actions h4,.field-ledger strong{font-weight:650}
+.field-actions p,.field-ledger p{max-width:70ch;overflow-wrap:anywhere;line-height:1.5}
+.field-actions a{text-decoration:underline;text-underline-offset:4px;color:#23593a}
+.field-actions time,.field-ledger time,.field-ledger small{font-size:.875rem;color:#48614d}
+.field-ledger summary{cursor:pointer}.field-ledger summary::before{content:"▸"}.field-ledger details[open] summary::before{content:"▾"}
+.field-ledger h3{display:flex;align-items:center;gap:8px}.field-ledger small{margin-left:auto}
+.field-actions .location-choice{padding:9px 14px;border:1px solid #52735a;border-radius:6px;margin:8px 8px 0 0;cursor:pointer}

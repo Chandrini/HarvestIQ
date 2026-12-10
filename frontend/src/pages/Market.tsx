@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { API_URL } from "../shared/api";
 import Notice from "../components/ui/Notice";
 import PageTitle from "../components/ui/PageTitle";
 import { rupees, signed } from "../features/market/format";
@@ -18,25 +19,57 @@ export default function Market() {
   const [compare, setCompare] = useState<Compare | null>(null);
   const [trend, setTrend] = useState<Trend | null | undefined>(undefined); // undefined = loading, null = no history
   const [market, setMarket] = useState<string | null>(null);
-  const [unit, setUnit] = useState<Unit>("quintal");
+  const [unit, setUnit] = useState<Unit>("kg");
   const [error, setError] = useState("");
 
-  const active = params.get("c") ?? commodities?.[0] ?? "";
+  const [savedCrops, setSavedCrops] = useState<string[]>([]);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const update = () => { if (!document.hidden) setRefresh(n => n + 1); };
+    const timer = window.setInterval(update, 15 * 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  useEffect(() => {
+    const token = sessionStorage.getItem("farmToken");
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(API_URL + "/api/farm/memory", { signal: controller.signal, headers: { Authorization: "Bearer " + token } })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => setSavedCrops((data?.facts ?? []).filter((f: { kind: string; source: string }) =>
+        f.kind === "crop" && ["farmer_reported", "farmer_edited"].includes(f.source)
+      ).map((f: { value: string }) => f.value.toLowerCase())))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  function isFarmCrop(name: string) {
+    const aliases: Record<string, string[]> = {
+      "cucumbar(kheera)": ["cucumber", "cucumbers"], "amla(nelli kai)": ["amla", "gooseberry", "indian gooseberry"],
+    };
+    return [name.toLowerCase(), ...(aliases[name.toLowerCase()] ?? [])].some(c => savedCrops.includes(c));
+  }
+  const active = params.get("c") ?? commodities?.find(isFarmCrop) ?? commodities?.[0] ?? "";
 
   useEffect(() => {
-    getCommodities().then(setCommodities).catch((e) => setError(message(e)));
-  }, []);
+    let current = true;
+    setError("");
+    getCommodities().then(c => current && setCommodities(c)).catch(e => current && setError(message(e)));
+    return () => { current = false; };
+  }, [refresh]);
 
   useEffect(() => {
     if (!active) return;
     let stale = false;
     setCompare(null);
-    setMarket(null);
+
     getCompare(active)
       .then((c) => !stale && setCompare(c))
       .catch((e) => !stale && setError(message(e)));
     return () => { stale = true; };
-  }, [active]);
+  }, [active, refresh]);
 
   useEffect(() => {
     if (!active) return;
@@ -44,21 +77,26 @@ export default function Market() {
     setTrend(undefined);
     getTrend(active, market)
       .then((t) => !stale && setTrend(t))
-      .catch(() => !stale && setTrend(null));
+      .catch(e => { if (!stale) { setTrend(null); setError(message(e)); } });
     return () => { stale = true; };
-  }, [active, market]);
+  }, [active, market, refresh]);
+
+  useEffect(() => { setMarket(null); }, [active]);
 
   const best = compare?.markets[0];
   const home = compare?.markets.find((m) => m.is_home_district);
 
   return (
-    <div className="pb-10">
+    <div className="field-page field-market">
       <PageTitle
         en="Mandi prices"
         ta="சந்தை விலை"
-        note="Where your crop is paying the most today, from Agmarknet daily mandi reports."
+        note="Compare reported wholesale prices across Tamil Nadu and check how they have moved."
       />
 
+      <div className="flex items-center justify-between border-b border-rule py-3 text-sm">
+        <span>Agmarknet · Tamil Nadu</span><button className="underline" onClick={() => setRefresh(n => n + 1)}>Refresh reports</button>
+      </div>
       {error && <Notice tone="warn">{error}</Notice>}
 
       {commodities && commodities.length === 0 && !error && (
@@ -80,7 +118,7 @@ export default function Market() {
                   onClick={() => setParams({ c })}
                   className={`min-h-12 border-b-2 text-[15px] ${c === active ? "-mb-px border-laterite font-medium" : "border-transparent text-muted"}`}
                 >
-                  {c}
+                  {c}{isFarmCrop(c) && <small className="ml-1 text-leaf">Your crop</small>}
                 </button>
               ))}
             </div>
@@ -91,15 +129,15 @@ export default function Market() {
           {!compare && !error && <p className="mt-8 text-muted">Loading prices…</p>}
 
           {compare && compare.markets.length === 0 && (
-            <Notice>No market has reported {active} in the last 3 days, so there is nothing fair to compare.</Notice>
+            <Notice>No {active} prices reported today. Older quotes are for reference only. {trend?.series.length ? "Latest stored report: " + trend.series[trend.series.length - 1].date + "." : "See market coverage for the last report date."}</Notice>
           )}
 
           {compare && best && (
             <>
               <section className="pt-7">
-                <p className="eyebrow">Best market today</p>
+                <p className="eyebrow">Highest reported modal price today · {best.date}</p>
                 <p className="font-display mt-1 text-3xl leading-tight font-medium md:text-4xl">
-                  {best.market} pays the most for {active.toLowerCase()}.
+                  {best.market} · {rupees(best.modal_per_quintal, "kg")}/kg
                 </p>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">
                   <span className="num text-ink">{rupees(best.modal_per_quintal, "quintal")}</span> per quintal
@@ -110,9 +148,14 @@ export default function Market() {
                 </p>
               </section>
 
+              <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-rule bg-paper-2 px-4 py-4">
+                <div><dt className="text-xs text-muted">Markets reporting today</dt><dd className="num text-xl">{compare.markets.length}</dd></div>
+                <div><dt className="text-xs text-muted">Median / kg</dt><dd className="num text-xl">{rupees(compare.median_per_quintal ?? 0, "kg")}</dd></div>
+                <div><dt className="text-xs text-muted">High–low gap / kg</dt><dd className="num text-xl">{rupees(best.modal_per_quintal - compare.markets[compare.markets.length - 1].modal_per_quintal, "kg")}</dd></div>
+              </dl>
               <section className="pt-8">
                 <div className="mb-2 flex items-end justify-between">
-                  <h2 className="font-display text-2xl font-medium">Ranked markets</h2>
+                  <h2 className="font-display text-2xl font-medium">Today’s ranked markets</h2>
                   <div className="flex border border-ink text-xs" role="group" aria-label="Price unit">
                     {(["quintal", "kg"] as const).map((u) => (
                       <button
@@ -128,10 +171,28 @@ export default function Market() {
                 </div>
                 <Ledger rows={compare.markets} unit={unit} selected={market} onSelect={setMarket} />
                 <p className="mt-2 text-xs text-muted">
-                  Tap a market to see its own trend. Markets with no price in the last 3 days are left out.
+                  Only today’s reports contribute to the ranking and median. Tap a market to see its trend.
                 </p>
               </section>
 
+            </>
+          )}
+          {!!compare?.older_markets?.length && (
+            <section className="pt-8">
+              <h2 className="font-display text-2xl font-medium">Last available prices</h2>
+              <p className="mt-2 text-sm text-muted">Earlier reports (up to 3 days old). Excluded from today’s ranking and median.</p>
+              {compare.older_markets.map(r => (
+                <button type="button" key={r.district + r.market} onClick={() => setMarket(r.market)}
+                  className="flex w-full items-center justify-between gap-4 border-b border-rule py-3 text-left">
+                  <span><strong className="block">{r.market}</strong>
+                    <small className="text-muted">{r.district} · {r.date} · Awaiting today’s report</small></span>
+                  <span className="num">{rupees(r.modal_per_quintal, unit)}/{unit}</span>
+                </button>
+              ))}
+              <button type="button" className="mt-3 underline text-sm" onClick={() => setUnit(u => u === "kg" ? "quintal" : "kg")}>Switch price unit</button>
+            </section>
+          )}
+          {compare && (
               <section className="pt-9">
                 <h2 className="font-display text-2xl font-medium">
                   {market ? `${market}, last 30 days` : "All markets, last 30 days"}
@@ -146,7 +207,7 @@ export default function Market() {
                   <>
                     <p className="mt-1 text-[15px]">
                       {trend.change_7d_pct === null ? (
-                        <span className="text-muted">Needs more days of data for a 7-day change.</span>
+                        <span className="text-muted">A seven-day comparison requires reports on both dates.</span>
                       ) : (
                         <>
                           <span className={`font-medium capitalize ${trend.signal === "rising" ? "text-leaf" : trend.signal === "falling" ? "text-laterite" : ""}`}>
@@ -164,12 +225,11 @@ export default function Market() {
                   </>
                 )}
               </section>
-            </>
           )}
         </>
       )}
 
-      <Coverage />
+      <Coverage key={refresh} />
 
       <p className="mt-10 border-t border-rule pt-3 text-xs text-muted">
         Source: Agmarknet via data.gov.in. Prices are modal prices per quintal as reported by each market.

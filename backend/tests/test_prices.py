@@ -18,9 +18,9 @@ async def test_upsert_is_idempotent(db):
 
 async def test_compare_ranks_flags_and_drops_stale(db):
     await upsert_prices(db, [
-        rec(market="Chennai", modal="2300"),
-        rec(market="Salem", district="Salem", lo="2400", hi="3000", modal="2700"),
-        rec(market="Madurai", district="Madurai", lo="1500", hi="2100", modal="1800"),
+        rec(market="Chennai", date=TODAY.isoformat(), modal="2300"),
+        rec(market="Salem", district="Salem", date=TODAY.isoformat(), lo="2400", hi="3000", modal="2700"),
+        rec(market="Madurai", district="Madurai", date=TODAY.isoformat(), lo="1500", hi="2100", modal="1800"),
         rec(market="Old", district="Old", date="2026-11-01", modal="9000", hi="9500", lo="8000"),
     ])
     out = await compare_markets(db, "Tomato", district="Salem", today=TODAY)
@@ -91,6 +91,7 @@ async def test_coverage_reports_distinct_home_state_markets(client, db, monkeypa
     assert response.status_code == 200
     assert response.json() == {
         "state": "Tamil Nadu",
+        "last_successful_sync": None,
         "commodities": [
             {"commodity": "Rice", "market_count": 0, "latest_date": None},
             {"commodity": "Tomato", "market_count": 2, "latest_date": "2026-11-29"},
@@ -101,4 +102,10 @@ async def test_coverage_reports_distinct_home_state_markets(client, db, monkeypa
 async def test_coverage_empty_without_configured_commodities(client):
     response = await client.get("/api/prices/coverage")
     assert response.status_code == 200
-    assert response.json() == {"state": "Tamil Nadu", "commodities": []}
+    assert response.json() == {"state": "Tamil Nadu", "commodities": [], "last_successful_sync": None}
+
+
+async def test_two_recent_quotes_do_not_imply_a_weekly_change(db):
+    await upsert_prices(db, [rec(date="2026-11-27"), rec(date="2026-11-29")])
+    trend = await price_trend(db, "Tomato", today=TODAY)
+    assert trend["change_7d_pct"] is None

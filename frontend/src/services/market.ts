@@ -11,11 +11,15 @@ export type MarketRow = {
   is_home_district: boolean;
 };
 
+export type OlderMarket = Omit<MarketRow, "rank" | "vs_median_pct">;
+
 export type Compare = {
   commodity: string;
   median_per_quintal: number | null;
   demo: boolean;
   markets: MarketRow[];
+  older_markets: OlderMarket[];
+  report_date: string;
 };
 
 export type TrendPoint = { date: string; modal_per_quintal: number; ma7: number };
@@ -49,6 +53,7 @@ export async function getTrend(commodity: string, market?: string | null): Promi
 
 export type PriceCoverage = {
   state: string;
+  last_successful_sync?: string | null;
   commodities: { commodity: string; market_count: number; latest_date: string | null }[];
 };
 

@@ -5,6 +5,7 @@ idempotently. Run it with:  python -m app.jobs.ingest
 """
 import asyncio
 import sys
+from datetime import datetime, timezone
 
 import httpx
 
@@ -12,6 +13,7 @@ from app.config import get_settings
 from app.database import ensure_indexes, get_db
 from app.services.agmarknet import _norm, parse_record
 from app.services.agmarknet_fetch import fetch_state_rows, make_client, slugify
+from app.services.commodity_names import commodity_key
 from app.services.prices import upsert_prices
 
 
@@ -32,7 +34,7 @@ async def run(db=None, client=None, base_delay: float = 3.0) -> dict:
     failed   : states whose fetch failed after all retries
     """
     s = get_settings()
-    wanted = {" ".join(c.split()).lower() for c in s.commodities}
+    wanted = {commodity_key(c) for c in s.commodities}
     if not wanted:
         raise RuntimeError("TRACKED_COMMODITIES is empty: nothing to ingest")
     keywords = [slugify(m) for m in s.markets]
@@ -61,9 +63,11 @@ async def run(db=None, client=None, base_delay: float = 3.0) -> dict:
                 summary["failed"].append(state)
                 continue
 
-            tracked = [r for r in raw if " ".join(_field(r, "commodity").split()).lower() in wanted]
+            tracked = [r for r in raw if commodity_key(_field(r, "commodity")) in wanted]
             parsed = [p for p in map(parse_record, tracked) if p]
             keep = [p for p in parsed if not keywords or any(k in slugify(p["market"]) for k in keywords)]
+            newest = max((p["date"] for p in keep), default="none")
+            print(f"{state}: {len(keep)} matching rows after market filters; latest report {newest}", flush=True)
             summary["fetched"] += len(tracked)
             summary["rejected"] += len(tracked) - len(parsed)
             summary["skipped"] += len(parsed) - len(keep)
@@ -74,6 +78,9 @@ async def run(db=None, client=None, base_delay: float = 3.0) -> dict:
                     "source": "demo",
                     "commodity": {"$in": sorted({p["commodity"] for p in keep})},
                 })
+            await db.mandi_sync.update_one(
+                {"_id": state}, {"$set": {"completed_at": datetime.now(timezone.utc).isoformat()}}, upsert=True
+            )
     finally:
         if own_client:
             await client.aclose()
@@ -84,4 +91,4 @@ if __name__ == "__main__":
     result = asyncio.run(run())
     print(result)
     if result["failed"]:
-        sys.exit(1)  # make the scheduled job show red instead of failing silently
+        sys.exit(75)  # Feed request failed after retries. Allow a second runner to try.
