@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -7,6 +8,10 @@ DEFAULT_JWT_SECRET = "dev-only-change-me"
 
 
 class Settings(BaseSettings):
+    farm_model: str = "gemma3:4b"
+    farm_provider: Literal["ollama", "gemini"] = "ollama"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.1-flash-lite"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     # "production" turns on startup safety checks (see _no_default_secret_in_production).
