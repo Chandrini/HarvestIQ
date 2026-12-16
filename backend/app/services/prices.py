@@ -83,8 +83,11 @@ async def compare_markets(
                    key=lambda r: (r["date"], r["modal_per_quintal"]), reverse=True)
     rows = [r for r in rows if r["date"] == today.isoformat()]
     if not rows:
-        return {"commodity": commodity, "median_per_quintal": None, "demo": any(d.get("source") == "demo" for d in docs),
-                "markets": [], "older_markets": older, "report_date": today.isoformat()}
+        return {
+            "commodity": commodity, "median_per_quintal": None,
+            "demo": any(d.get("source") == "demo" for d in docs),
+            "markets": [], "older_markets": older, "report_date": today.isoformat(),
+        }
     med = median(r["modal_per_quintal"] for r in rows)
     for r in rows:
         r["vs_median_pct"] = round((r["modal_per_quintal"] - med) / med * 100, 1)
@@ -99,7 +102,10 @@ async def compare_markets(
 async def price_trend(db, commodity: str, market: str | None = None, days: int = 30,
                       today: date | None = None) -> dict:
     today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
-    q: dict = {"commodity": commodity, "date": {"$gte": (today - timedelta(days=days)).isoformat(), "$lte": today.isoformat()}}
+    q: dict = {
+        "commodity": commodity,
+        "date": {"$gte": (today - timedelta(days=days)).isoformat(), "$lte": today.isoformat()},
+    }
     if market:
         q["market"] = market
     docs = await db.mandi_prices.find(q).to_list(20000)
