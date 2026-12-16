@@ -109,3 +109,17 @@ async def test_two_recent_quotes_do_not_imply_a_weekly_change(db):
     await upsert_prices(db, [rec(date="2026-11-27"), rec(date="2026-11-29")])
     trend = await price_trend(db, "Tomato", today=TODAY)
     assert trend["change_7d_pct"] is None
+
+
+async def test_compare_separates_older_reports_and_excludes_future_quotes(db):
+    await upsert_prices(db, [
+        rec(market="Chennai", date=TODAY.isoformat()),
+        rec(market="Salem", district="Salem", date="2026-11-28", modal="2400", hi="3000"),
+        rec(market="Future", date="2026-11-30"),
+    ])
+    out = await compare_markets(db, "Tomato", today=TODAY)
+    assert [m["market"] for m in out["markets"]] == ["Chennai"]
+    assert [m["market"] for m in out["older_markets"]] == ["Salem"]
+    assert out["report_date"] == TODAY.isoformat()
+    trend = await price_trend(db, "Tomato", today=TODAY)
+    assert [p["date"] for p in trend["series"]] == ["2026-11-28", TODAY.isoformat()]
