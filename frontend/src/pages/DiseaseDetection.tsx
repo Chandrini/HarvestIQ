@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, ScanLine, X } from "lucide-react";
 import PageTitle from "../components/ui/PageTitle";
 import Notice from "../components/ui/Notice";
-import { API_URL, readError } from "../shared/api";
+import { Link } from "react-router-dom";
+import { sendPhoto } from "../services/disease";
 
 type Report = {
   crop: string; status: "possible_issue" | "no_visible_issue" | "unclear";
@@ -68,15 +69,11 @@ export default function DiseaseDetection() {
     if (!file || busy) return;
     setBusy(true); setError("");
     const form = new FormData();
-    form.append("file", file); form.append("crop", crop); form.append("symptoms", symptoms);
-    const token = sessionStorage.getItem("farmToken");
+    form.append("crop", crop);
+    form.append("symptoms", symptoms);
     try {
-      const res = await fetch(API_URL + "/api/disease/scan", {
-        method: "POST", body: form, headers: token ? { Authorization: "Bearer " + token } : {},
-      });
-      if (!res.ok) throw await readError(res);
-      setReport(await res.json());
-    } catch (err) { setError(String(err)); }
+      setReport(await sendPhoto<Report>("scan", file, form));
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(false); }
   }
   return <div className="field-page field-doctor">
@@ -102,7 +99,7 @@ export default function DiseaseDetection() {
         <p className="text-sm text-muted">Use daylight and a sharp photo. Leaf appearance alone may be insufficient to confirm a disease.</p>
       </div>
     </section>
-    {error && <Notice tone="warn">{error}</Notice>}
+    {error && <Notice tone="warn">{error} {!sessionStorage.getItem("farmToken") && <Link className="underline" to="/">Sign in</Link>}</Notice>}
     {report && <section className="mt-8 space-y-5 border-t border-rule pt-6" aria-live="polite">
       <p className="text-muted">{report.crop} · Preliminary visual assessment</p>
       <h2 className="font-display text-3xl">{report.status === "unclear" ? "More detail needed" : report.status === "no_visible_issue" ? "No clear visible damage" : "Possible causes"}</h2>

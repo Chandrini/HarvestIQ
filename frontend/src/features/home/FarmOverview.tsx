@@ -1,3 +1,4 @@
+import { cropKey } from "../../shared/crops";
 import { CloudSun, Leaf, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -58,9 +59,9 @@ export default function FarmOverview({ token }: { token: string }) {
   const events = farm.crop_events || [];
   const scan = farm.scans?.[farm.scans.length - 1];
   const actions: {title: string; detail: string; path: string; link: string}[] = [];
-  const harvest = events.filter(e => e.stage === "harvest" && e.planned && e.day === today && !events.some(done => !done.planned && done.stage === e.stage && done.day === today && done.crop.toLowerCase() === e.crop.toLowerCase()));
+  const harvest = events.filter(e => e.stage === "harvest" && e.planned && e.day === today && !events.some(done => !done.planned && done.stage === e.stage && done.day === today && cropKey(done.crop) === cropKey(e.crop)));
   for (const event of harvest) {
-    const quote = farm.prices.find(p => !p.demo && p.commodity.toLowerCase() === event.crop.toLowerCase());
+    const quote = farm.prices.find(p => !p.demo && cropKey(p.commodity) === cropKey(event.crop));
     const row = quote?.markets.find(m => m.date === today);
     actions.push({title: event.crop + " harvest planned today",
       detail: row ? row.market + " reported ₹" + row.modal_per_kg + "/kg today. Confirm the buyer’s offer before dispatch."

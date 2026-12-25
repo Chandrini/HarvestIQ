@@ -14,6 +14,7 @@ def get_db() -> AsyncIOMotorDatabase:
 
 
 async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
+    await db.usage.create_index("expires", expireAfterSeconds=0)
     await db.users.create_index("email", unique=True)
     await db.mandi_prices.create_index(
         [("state", 1), ("district", 1), ("market", 1), ("commodity", 1),

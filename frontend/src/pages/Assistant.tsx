@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { preparePhoto } from "../shared/photo";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Camera, Send, Sprout, Plus, MessageCircle, PanelLeft, X } from "lucide-react";
@@ -79,6 +80,7 @@ export default function Assistant() {
     setError("");
     try {
       if (!token) {
+        if (action === "login") data.delete("invite_code");
         const res = await fetch(API_URL + "/api/auth/" + action, { method: "POST",
           headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(data)) });
         if (!res.ok) throw await readError(res);
@@ -91,6 +93,7 @@ export default function Assistant() {
         data.set("conversation_id", conversationId);
         const photo = data.get("photo");
         if (photo instanceof File && !photo.size) data.delete("photo");
+        else if (photo instanceof File) data.set("photo", await preparePhoto(photo));
         const res = await fetch(API_URL + "/api/farm/chat", { method: "POST",
           headers: { Authorization: "Bearer " + token }, body: data });
         if (res.status === 401) signOut();
@@ -144,6 +147,7 @@ export default function Assistant() {
       <label>Email <input name="email" type="email" required /></label>
       <label>Password <input name="password" type="password" required minLength={8} /></label>
       <button disabled={busy} value="login">Sign in</button>
+      <label>Invite code (registration only) <input name="invite_code" type="password" autoComplete="off" /></label>
       <button disabled={busy} value="register">Register first farm owner</button>
     </form> : <div className="conversation-layout">
       <aside className={"conversation-sidebar" + (sidebarOpen ? " is-open" : "")}>
@@ -161,7 +165,7 @@ export default function Assistant() {
       {!turns.length && <div className="conversation-welcome"><Sprout size={30}/><h1>How can I help your farm today?</h1><p>Ask a question, log field work or share a crop photo.</p><div className="conversation-prompts">{["What are today’s crop prices?", "What is the weather at my farm?", "Help me check a crop leaf"].map(prompt => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}</button>)}</div></div>}
       {turns.map((t, i) => <article key={i} className="farm-turn">
         <p className="farm-question">{t.message || "Crop photo"}</p><p className="farm-byline"><Sprout size={16}/> HarvestIQ</p><div className="farm-answer"><Markdown remarkPlugins={[remarkGfm]}>{t.reply}</Markdown></div>
-        {t.ai_observations.map((s, j) => <small key={j}>Photo observation · {s} </small>)}
+        {!t.reply.includes("**Recorded visual observations**") && t.ai_observations.map((s, j) => <small key={j}>Photo observation · {s} </small>)}
       </article>)}
       </div><form key={conversationId} onSubmit={submit} className="farm-composer">
         {sending && <p role="status">HarvestIQ is working…</p>}

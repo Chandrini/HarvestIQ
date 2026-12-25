@@ -1,3 +1,4 @@
+import { cropKey } from "../shared/crops";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { API_URL } from "../shared/api";
@@ -46,10 +47,7 @@ export default function Market() {
     return () => controller.abort();
   }, []);
   function isFarmCrop(name: string) {
-    const aliases: Record<string, string[]> = {
-      "cucumbar(kheera)": ["cucumber", "cucumbers"], "amla(nelli kai)": ["amla", "gooseberry", "indian gooseberry"],
-    };
-    return [name.toLowerCase(), ...(aliases[name.toLowerCase()] ?? [])].some(c => savedCrops.includes(c));
+    return savedCrops.some(c => cropKey(c) === cropKey(name));
   }
   const active = params.get("c") ?? commodities?.find(isFarmCrop) ?? commodities?.[0] ?? "";
 

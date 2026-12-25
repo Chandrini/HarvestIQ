@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from app.core.security import create_token
 from app.services.predictor import MODELS, Predictor, get_predictor
 
 
@@ -53,6 +54,7 @@ def test_unknown_farm_crop_fails_loudly():
 
 async def test_real_model_smoke_via_api(client):
     get_predictor.cache_clear()
+    client.headers["Authorization"] = "Bearer " + create_token("test@example.org")
     r = await client.post("/api/disease/predict", files={"file": ("leaf.png", png(), "image/png")})
     assert r.status_code == 200
     body = r.json()
@@ -62,6 +64,7 @@ async def test_real_model_smoke_via_api(client):
 
 
 async def test_rejects_non_image(client):
+    client.headers["Authorization"] = "Bearer " + create_token("test@example.org")
     r = await client.post("/api/disease/predict", files={"file": ("x.txt", b"hello", "text/plain")})
     assert r.status_code == 422
 
@@ -69,6 +72,7 @@ async def test_rejects_non_image(client):
 async def test_rejects_oversize(client, monkeypatch):
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "max_upload_mb", 0)
+    client.headers["Authorization"] = "Bearer " + create_token("test@example.org")
     r = await client.post("/api/disease/predict", files={"file": ("a.png", png(), "image/png")})
     assert r.status_code == 413
 
@@ -88,7 +92,29 @@ async def test_scan_filters_unrelated_sources(client, monkeypatch):
     monkeypatch.setattr(farm_agent, "model", inspect)
     photo = io.BytesIO()
     Image.new("RGB", (32, 32)).save(photo, "PNG")
+    client.headers["Authorization"] = "Bearer " + create_token("test@example.org")
     res = await client.post("/api/disease/scan", data={"crop": "Cucumber"},
                             files={"file": ("leaf.png", photo.getvalue(), "image/png")})
     assert res.status_code == 200, res.text
     assert [r["id"] for r in res.json()["references"]] == ["cucumber-mildew"]
+
+
+@pytest.mark.parametrize("endpoint", ["scan", "predict"])
+async def test_anonymous_or_invalid_rejected_before_decode(client, endpoint):
+    for headers in ({}, {"Authorization": "Bearer expired"}):
+        r = await client.post("/api/disease/" + endpoint, headers=headers, files={"file": ("x", b"bad")})
+        assert r.status_code == 401
+
+
+async def test_pixel_limit_before_decode(client, monkeypatch):
+    from unittest.mock import Mock
+
+    bomb = Mock(width=6000, height=4001)
+    bomb.__enter__ = lambda self: self
+    bomb.__exit__ = lambda *_: False
+    monkeypatch.setattr(Image, "open", lambda _: bomb)
+    client.headers["Authorization"] = "Bearer " + create_token("a@b.co")
+    for endpoint in ("scan", "predict"):
+        r = await client.post("/api/disease/" + endpoint, files={"file": ("x", b"x")})
+        assert r.status_code in {413, 422} and "24 megapixels" in r.text
+    bomb.load.assert_not_called()

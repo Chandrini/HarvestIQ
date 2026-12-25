@@ -6,7 +6,7 @@ from app.services import farm_agent as agent
 
 
 async def login(client):
-    r = await client.post("/api/auth/register", json={"email": "farm@example.org", "password": "password123"})
+    r = await client.post("/api/auth/register", json={"invite_code": "test-invite-only", "email": "farm@example.org", "password": "password123"})
     return {"Authorization": "Bearer " + r.json()["access_token"]}
 
 
@@ -32,6 +32,7 @@ async def test_chat_photo_history_dashboard_correction(client, monkeypatch):
                             files={"photo": ("leaf.png", out.getvalue(), "image/png")})
     assert res.status_code == 200, res.text
     turn = res.json()
+    assert "Pale leaf edges" not in turn["reply"]
     assert set(turn["evidence"]) == {"market", "crop_health"}
     assert len(turn["extracted_facts"]) == 1
     dash = (await client.get("/api/farm/dashboard", headers=headers)).json()
@@ -155,3 +156,31 @@ async def test_dated_notes_saved_with_conversation(client):
     assert memory["history"][-1]["conversation_id"] == thread
     assert [event["planned"] for event in memory["crop_events"]] == [False, True]
     assert "Saved to your crop timeline" in response.json()["reply"]
+
+
+async def test_chat_merges_concurrent_note_and_edit_without_repeating_model(client, db, monkeypatch):
+    headers = await login(client)
+    await db.farms.insert_one({"_id": "farm@example.org", "revision": 0, "history": [],
+        "facts": [{"id": "old", "kind": "crop", "value": "Cucumber", "source": "farmer_reported"}]})
+    calls = []
+
+    async def fake(prompt, context, images=None, schema=None):
+        calls.append(schema)
+        if schema:
+            return agent.Plan(facts=[agent.Fact(kind="crop", value="Amla", evidence="Amla")])
+        edit = await client.patch("/api/farm/memory/old", headers=headers,
+                                  json={"revision": 0, "value": "Coconut"})
+        assert edit.status_code == 200
+        other = await client.post("/api/farm/chat", headers=headers,
+                                  data={"message": "I harvested coconut today"})
+        assert other.status_code == 200
+        return "Recorded."
+
+    monkeypatch.setattr(agent, "model", fake)
+    r = await client.post("/api/farm/chat", headers=headers, data={"message": "I grow Amla"})
+    assert r.status_code == 200 and r.json()["revision"] == 3
+    memory = (await client.get("/api/farm/memory", headers=headers)).json()
+    assert [f["value"] for f in memory["facts"]] == ["Coconut", "Amla"]
+    assert len(memory["crop_events"]) == 1
+    assert [t["message"] for t in memory["history"]] == ["I harvested coconut today", "I grow Amla"]
+    assert calls == [agent.Plan, None]

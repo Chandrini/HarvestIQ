@@ -2,13 +2,14 @@
 import re
 from datetime import timedelta
 
+from app.services.commodity_names import ALIASES, commodity_key
+
 OPERATIONS = {
     "sowed": "sowing", "sow": "sowing",
     "transplanted": "transplanting", "transplant": "transplanting",
     "harvested": "harvest", "harvest": "harvest",
     "scouted": "scouting", "scout": "scouting",
 }
-CROPS = {"cucumber", "cucumbers", "coconut", "coconuts", "gooseberry", "gooseberries", "amla"}
 
 
 def dated_notes(message, today):
@@ -25,11 +26,11 @@ def dated_notes(message, today):
             return []
         intent, verb, crop, day = match.groups()
         verb, crop, day = verb.lower(), crop.lower(), day.lower()
-        if crop not in CROPS or bool(intent) != (verb in {"sow", "transplant", "harvest", "scout"}):
+        if crop not in ALIASES or bool(intent) != (verb in {"sow", "transplant", "harvest", "scout"}):
             return []
         if (intent and day == "yesterday") or (not intent and day == "tomorrow"):
             return []
-        crop = {"cucumbers": "cucumber", "coconuts": "coconut", "gooseberries": "gooseberry", "amla": "gooseberry"}.get(crop, crop)
+        crop = commodity_key(crop)
         records.append({"crop": crop, "stage": OPERATIONS[verb],
                         "day": (today + timedelta(days={"yesterday": -1, "today": 0, "tomorrow": 1}[day])).isoformat(),
                         "planned": bool(intent), "evidence": clause})

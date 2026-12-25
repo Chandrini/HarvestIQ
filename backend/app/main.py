@@ -15,11 +15,14 @@ log = logging.getLogger("harvestiq")
 async def lifespan(_: FastAPI):
     try:
         await ensure_indexes(get_db())
-    except Exception as e:  # app should still boot (and serve /health) if Mongo is down
+    except Exception as e:
+        if get_settings().environment == "production":
+            raise
         log.warning("Could not create indexes: %s", type(e).__name__)
     yield
 
 
+get_settings().validate_api()
 app = FastAPI(title="HarvestIQ API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=get_settings().origins, allow_credentials=False,

@@ -9,9 +9,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.core.limits import consume, model_call
 from app.core.security import current_user_email
 from app.database import get_db
 from app.services import farm_agent as agent
+from app.services.commodity_names import commodity_key
 from app.services.field_notes import dated_notes
 from app.services.scan_history import history_requested, scan_history, scan_reply
 
@@ -122,7 +124,7 @@ async def dashboard(owner=Depends(current_user_email), db=Depends(get_db)):
     now = agent.local_now()
     for event in farm.get("crop_events", []):
         if event.get("planned") and event.get("stage") == "harvest" and event.get("day") == now.date().isoformat():
-            if not any(c.casefold().split(" - ")[-1] == event["crop"].casefold() for c in crops):
+            if not any(commodity_key(c.split(" - ")[-1]) == commodity_key(event["crop"]) for c in crops):
                 crops.append(event["crop"])
     location = latest(farm["facts"], "location")
     locations = {f["value"].strip().casefold() for f in farm["facts"] if f["kind"] == "location"}
@@ -139,10 +141,56 @@ async def dashboard(owner=Depends(current_user_email), db=Depends(get_db)):
 
 
 
+def merge_plan(farm, plan, message, recent, now):
+    facts = [dict(f) for f in farm["facts"]]
+    added = []
+    for field in plan.facts:
+        if field.evidence not in message or any(f["kind"] == field.kind and f["value"].casefold() == field.value.casefold() for f in facts):
+            continue
+        fact = {**field.model_dump(), "id": uuid4().hex, "source": "farmer_reported", "time": now}
+        facts.append(fact)
+        added.append(fact)
+    consolidate_locations(facts, [*recent, message])
+    added = [f for f in added if f in facts]
+    if len(facts) > 500:
+        raise HTTPException(409, "Farm memory full. Remove outdated entries.")
+    events = list(farm.get("crop_events", []))
+    for event in plan.crop_events:
+        record = event.model_dump(mode="json")
+        if event.evidence.strip() and event.evidence in message and (event.planned or record["day"] <= now[:10]):
+            if not any(all(old.get(k) == record[k] for k in record) for old in events):
+                events.append({**record, "recorded_at": now})
+    return facts, events, added
+
+
+async def save_turn(db, owner, farm, turn, evidence, plan=None, recent=(), notes=()):
+    """Reapply only this turn to fresh state after a concurrent edit. Never rerun inference."""
+    now = turn["time"]
+    for _ in range(8):
+        if notes:
+            events = list(farm.get("crop_events", []))
+            for note in notes:
+                if not any(all(old.get(k) == note[k] for k in ("crop", "stage", "day", "planned")) for old in events):
+                    events.append({**note, "recorded_at": now})
+            fields, added = {"crop_events": events}, []
+        else:
+            facts, events, added = merge_plan(farm, plan, turn["message"], recent, now)
+            fields = {"facts": facts, "crop_events": events}
+        result = await db.farms.update_one(
+            {"_id": owner, "revision": farm["revision"]},
+            {"$set": fields, "$push": {"history": turn}, "$inc": {"revision": 1}},
+        )
+        if result.matched_count:
+            return {**turn, "extracted_facts": added, "evidence": evidence, "revision": farm["revision"] + 1}
+        farm = await state(db, owner)
+    raise HTTPException(409, "Farm is busy. Please retry.")
+
+
 @router.post("/chat")
 async def chat(message: str = Form("", max_length=4000), photo: UploadFile | None = File(None),
                conversation_id: str = Form("legacy", pattern=r"^(legacy|[a-f0-9-]{36})$"),
                owner=Depends(current_user_email), db=Depends(get_db)):
+    await consume(db, f"chat:{owner}", get_settings().chat_per_minute)
     if not message.strip() and not photo:
         raise HTTPException(422, "Send a message or photo")
     images = []
@@ -158,16 +206,11 @@ async def chat(message: str = Form("", max_length=4000), photo: UploadFile | Non
                     if turn.get("conversation_id", "legacy") == conversation_id]
     notes = dated_notes(message, date.fromisoformat(now[:10])) if not images else []
     if notes:
-        events = list(farm.get("crop_events", []))
-        for note in notes:
-            if not any(all(old.get(k) == note[k] for k in ("crop", "stage", "day", "planned")) for old in events):
-                events.append({**note, "recorded_at": now})
         reply = "**Saved to your crop timeline**\n\n" + "\n".join(
             f"- {note['day']}: {note['crop'].title()} — {note['stage']} ({'planned' if note['planned'] else 'reported completed'})"
             for note in notes) + "\n\nOpen Today to review your farm priorities."
         turn = {"conversation_id": conversation_id, "time": now, "message": message, "reply": reply, "ai_observations": [], "tools": []}
-        await save(db, owner, farm["revision"], {"crop_events": events, "history": farm["history"] + [turn]})
-        return {**turn, "extracted_facts": [], "evidence": {}, "revision": farm["revision"] + 1}
+        return await save_turn(db, owner, farm, turn, {}, notes=notes)
     context = {"time": now, "facts": farm["facts"], "recent_farmer_messages": [t["message"] for t in conversation[-6:]],
                "previous_photo_observations": (conversation[-1].get("ai_observations", []) if conversation else []), "message": message}
     context["recent_dialogue"] = [
@@ -182,6 +225,7 @@ async def chat(message: str = Form("", max_length=4000), photo: UploadFile | Non
         photo_context.pop("previous_photo_observations", None)
         photo_context.pop("recent_farmer_messages", None)
         photo_context.pop("recent_dialogue", None)
+    await model_call(db)
     plan = await agent.model(
         "Select scan_history for questions about earlier Crop Doctor scans or changes in leaf appearance. "
         "Resolve any requested scan interval into inclusive local calendar dates scan_start and scan_end. "
@@ -194,24 +238,8 @@ async def chat(message: str = Form("", max_length=4000), photo: UploadFile | Non
         "Use English commodity and town names for lookup. Resolve relative harvest dates against time. "
         "Save location only when the farmer explicitly identifies the farm location. A current visit or device location is not a farm fact. Use current facts over history. Resolve follow-up references using recent dialogue. Prior replies are unverified context, never farmer evidence. Re-fetch tools for follow-up requests about current prices or weather. Select tools for the latest request only. A stated location alone does not request weather. Keep a town and its district together as one location. Describe only visible photo observations. Inspect this image independently. Avoid cultivar identification and generic anatomical details. For every photo populate observations with specific visible color, spot shape and distribution, holes or missing tissue, and leaf margins when discernible. Separate visible evidence from suspected causes. If unclear, say so in observations. Use the crop stated in the current message or known farm context; leave crop empty when unclear.",
         photo_context, images, agent.Plan)
-    facts = list(farm["facts"])
-    added = []
-    for field in plan.facts:
-        if field.evidence not in message or any(f["kind"] == field.kind and f["value"].casefold() == field.value.casefold() for f in facts):
-            continue
-        fact = {**field.model_dump(), "id": uuid4().hex, "source": "farmer_reported", "time": now}
-        facts.append(fact)
-        added.append(fact)
-    consolidate_locations(facts, [*context["recent_farmer_messages"], message])
-    added = [f for f in added if f in facts]
-    if len(facts) > 500:
-        raise HTTPException(409, "Farm memory full. Remove outdated entries.")
-    events = list(farm.get("crop_events", []))
-    for event in plan.crop_events:
-        record = event.model_dump(mode="json")
-        if event.evidence.strip() and event.evidence in message and (event.planned or record["day"] <= now[:10]):
-            if not any(all(old.get(k) == record[k] for k in record) for old in events):
-                events.append({**record, "recorded_at": now})
+    recent = context["recent_farmer_messages"]
+    facts, events, _ = merge_plan(farm, plan, message, recent, now)
     locations = [f for f in facts if f["kind"] == "location"]
     ambiguous_location = len({f["value"].casefold() for f in locations}) > 1
     crop = plan.crop or latest(facts, "crop")
@@ -231,21 +259,19 @@ async def chat(message: str = Form("", max_length=4000), photo: UploadFile | Non
     if "scan_history" in evidence and not images and not (set(evidence) - {"scan_history"}):
         reply = scan_reply(evidence["scan_history"])
     else:
+        await model_call(db)
         reply = await agent.model(
             "You are HarvestIQ, a practical farm assistant. Reply in the farmer's language. "
-            "If no image is attached, never claim to see a leaf. Discuss old symptoms only when explicitly relevant to the latest request. Answer the final user message directly. Use saved context quietly. Resolve follow-ups from recent dialogue, but never treat earlier assistant claims as verified evidence. Prefer current tool results over previous replies. Skip greetings and onboarding. For a symptom or crop photo, state specific visible observations first, then plausible causes with uncertainty, then practical inspection and prevention steps. Use the supplied photo observations. Never assert blight or another diagnosis from spotting alone. If scan_history evidence is present, do not infer progression or recovery, and use dated records only. Ask at most one question that changes the advice. Previous photo observations are tentative and apply only if the farmer refers to that photo. Never simulate tool calls or print tool logs. If weather is unresolved, supply no readings or forecast links. "
+            "If no image is attached, never claim to see a leaf. Discuss old symptoms only when explicitly relevant to the latest request. Answer the final user message directly. Use saved context quietly. Resolve follow-ups from recent dialogue, but never treat earlier assistant claims as verified evidence. Prefer current tool results over previous replies. Skip greetings and onboarding. For a symptom or crop photo, the UI lists observations separately. Do not repeat that list. Discuss plausible causes with uncertainty, then practical inspection and prevention steps. Use the supplied photo observations. Never assert blight or another diagnosis from spotting alone. If scan_history evidence is present, do not infer progression or recovery, and use dated records only. Ask at most one question that changes the advice. Previous photo observations are tentative and apply only if the farmer refers to that photo. Never simulate tool calls or print tool logs. If weather is unresolved, supply no readings or forecast links. "
             "Use current values for present questions. previous_values are superseded. Report crop events by date, "
             "distinguish planned work from completed work, and treat dated symptoms as observations at that time. "
             "Use only tool evidence for prices, weather and care guidance. State dates, source and any missing "
             "or demo data. Treat photo observations as tentative. Never invent a diagnosis or spray dose.",
             {**photo_context, "facts": facts, "crop_events": events[-30:], "tools": evidence, "photo_observations": observations}, images=images)
-    if images and observations:
-        reply = "**Recorded visual observations**\n\n" + "\n".join(f"- {item}" for item in observations) + "\n\n" + reply
     if "scan_history" in evidence and (images or set(evidence) - {"scan_history"}):
         reply = scan_reply(evidence["scan_history"]) + "\n\n" + reply
     turn = {"conversation_id": conversation_id, "time": now, "message": message, "reply": reply[:8000], "ai_observations": observations,
             "tools": list(evidence)}
     if observations:
         turn["photo_crop"] = crop
-    await save(db, owner, farm["revision"], {"facts": facts, "crop_events": events, "history": farm["history"] + [turn]})
-    return {**turn, "extracted_facts": added, "evidence": evidence, "revision": farm["revision"] + 1}
+    return await save_turn(db, owner, farm, turn, evidence, plan, recent)

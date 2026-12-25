@@ -49,15 +49,16 @@ Prerequisites: Python 3.11, Node.js 22 (22.12+), MongoDB or Atlas, and Ollama fo
 cd backend
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe scripts/setup_invite.py
 ```
 
-Edit `backend/.env` with your own MongoDB connection, a generated JWT secret, and (for live market ingestion) a data.gov.in key. Never commit credentials. Set `TRACKED_COMMODITIES` to exact feed names and optionally configure `WATCHED_MARKETS`.
+Edit `backend/.env` with your own MongoDB connection, a generated JWT secret, a separate `INVITE_CODE`, and (for live market ingestion) a data.gov.in key. Never commit credentials. Set `TRACKED_COMMODITIES` to exact feed names and optionally configure `WATCHED_MARKETS`.
 
 ```powershell
 ollama pull gemma3:4b
 .\.venv\Scripts\python.exe -m app.jobs.ingest
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 In a second terminal, from the repository root:
@@ -69,7 +70,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173 and register the first farm owner. Sign-in opens the personalized Today page. Return to Assistant to start or revisit conversations.
+Open http://localhost:5173 and register the first farm owner with the invite code. Existing owners can sign in without entering it. Sign-in opens the personalized Today page. Return to Assistant to start or revisit conversations.
 
 API docs: http://localhost:8000/docs · Health: http://localhost:8000/api/health.
 
@@ -114,8 +115,69 @@ React · TypeScript · Vite · Tailwind CSS · FastAPI · Python · MongoDB Atla
 
 Built for RCKI Farm, Tamil Nadu.
 
+## Pilot checks
+
+Set `ENVIRONMENT` explicitly. Use `development` only on a private local machine. The API refuses to
+start without an environment. A blank invite disables registration in development. Existing
+owners can still sign in. Production requires an invite. Run `python scripts/setup_invite.py`
+from backend to fill a missing or blank invite in your local .env. The script preserves existing
+codes and never prints them. Generate a separate JWT_SECRET with the following command.
+Keep both out of frontend variables and Git.
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Production requires a random JWT secret (32+ characters), a separate random invite (16+ characters),
+an explicit Mongo URI, exact HTTPS origins without paths or trailing slashes, and working database
+indexes. Set `GEMINI_API_KEY` for Gemini. For Ollama set `OLLAMA_URL` to a trusted base URL reachable
+from the API (default `http://127.0.0.1:11434`). Keep Ollama private. Stop old API workers before
+starting the new version so legacy registration cannot bypass the owner constraint.
+
+MongoDB stores fixed-window counters in `usage` with TTL cleanup. Defaults are 5 login and 5 register
+attempts per minute per IP, 12 chats per owner per minute, and 6 scans per owner per minute across
+both disease routes. Only trust forwarded client addresses from your reverse proxy. Set a request
+body limit at that proxy as multipart parsing precedes endpoint file checks. The daily budget is
+100 model attempts across the database, reset at midnight Asia/Kolkata. A normal chat takes up to
+two calls, an explicit dated note takes none. Failed provider attempts count. A 429 includes
+`Retry-After` for local limits. See `backend/.env.example` for overrides.
+
+Run `python -m pytest -q` in backend. In frontend run `npm run build`, `npm run lint`, and
+`node --experimental-strip-types --test tests/pilot.test.mjs` with Node 22.12+.
+
+### Proxy configuration
+
+Docker trusts no forwarding proxies by default. When hosted, set `FORWARDED_ALLOW_IPS` in the
+backend process environment to a comma-separated list of the verified ingress proxy addresses
+or dedicated proxy CIDRs supplied by your host. Include each trusted hop. Never use a wildcard
+or a network shared with untrusted clients. Ensure the edge overwrites incoming X-Forwarded-For
+or appends the actual connecting IP. Restrict direct access to the origin. Without verified proxy
+addresses leave the setting empty and expect clients behind one proxy to share a limit.
+
+Use the Docker command as supplied. For a separate proxied Uvicorn launch with a local .env,
+use `python -m uvicorn app.main:app --env-file .env --proxy-headers`. Loading .env in FastAPI
+alone is too late for Uvicorn. Do not override the allowlist on the command line.
+Before rollout, use a test database and AUTH_PER_MINUTE=1. From two different public IPs, make
+one failed login each within one minute. Both should return 401. A repeated attempt from the
+first IP should return 429 even with a fabricated X-Forwarded-For. Restore the limit.
+
+### Manual verification on a disposable database
+
+1. Remove ENVIRONMENT from both the shell and .env and confirm API startup fails. Restore it.
+   Try an invalid invite, then register once. A second email must be rejected even with the code.
+2. POST a multipart file without a token to each disease route and expect 401. Sign in, open Crop
+   Doctor, and choose a large phone photo. Inspect the request for a bearer header and JPEG file.
+   Replace farmToken in session storage with an invalid token and retry. Expect a sign-in link.
+3. Set each minute limit to 1 in turn, restart, and repeat that operation within a minute. Expect
+   429 on the second request. In a fresh test database set DAILY_MODEL_CALLS=1 and ask a normal
+   two-call question. The second model call should be blocked. Restore defaults and use a clean test DB.
+4. Sign in in two tabs. Send a photo question in one and save “I harvested coconut today” in the
+   other before the reply arrives. Refresh and verify both turns, the event, and one observation list.
+5. Enter “I plan to harvest gooseberry today” and check Today against a real, current, non-demo
+   Amla(Nelli Kai) market row. If there is no such row, expect the buyer-confirmation fallback.
+
 ## Deployment
 
 For a hosted demo, use a separate MongoDB database with synthetic farm data and a dedicated owner account. Configure the backend on a Docker-capable host such as Render with root directory `backend`, `ENVIRONMENT=production`, a fresh random JWT secret, the database URI, and the allowed frontend origin. Set `FARM_PROVIDER=gemini` and your own provider credentials if the host cannot run Ollama. Keep credentials server-side.
 
-For Vercel, import the repo with root directory `frontend`, set `VITE_API_URL` to the HTTPS backend URL, and deploy the Vite build. The included SPA rewrite allows direct navigation to `/today`, `/market` and other routes. Verify the API health endpoint, CORS, login, voice permissions, and a complete dated-note workflow before publishing a demo link.
+For Vercel, include files outside the root directory so the build can read `backend/app/services/crop_aliases.json`. Import the repo with root directory `frontend`, set `VITE_API_URL` to the HTTPS backend URL, and deploy the Vite build. The included SPA rewrite allows direct navigation to `/today`, `/market` and other routes. Verify the API health endpoint, CORS, login, voice permissions, and a complete dated-note workflow before publishing a demo link.

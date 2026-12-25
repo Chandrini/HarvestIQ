@@ -1,10 +1,20 @@
+from unittest.mock import patch
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from mongomock_motor import AsyncMongoMockClient
 
 from app.config import get_settings
 from app.database import ensure_indexes, get_db
-from app.main import app
+
+# Prime the cache with test settings before importing the API.
+with patch.dict("os.environ", ENVIRONMENT="development", INVITE_CODE="test-invite-only",
+                JWT_SECRET="test-only-secret-for-local-requests", FARM_PROVIDER="ollama",
+                OLLAMA_URL="http://127.0.0.1:11434", AUTH_PER_MINUTE="5", CHAT_PER_MINUTE="12",
+                SCAN_PER_MINUTE="6", DAILY_MODEL_CALLS="100"):
+    get_settings.cache_clear()
+    get_settings()
+    from app.main import app
 
 
 @pytest.fixture(autouse=True)

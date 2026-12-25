@@ -108,7 +108,7 @@ async def model(prompt, context, images=None, schema=None):
         body["format"] = schema.model_json_schema()
     try:
         async with httpx.AsyncClient(timeout=120) as client:
-            response = await client.post("http://127.0.0.1:11434/api/chat", json=body)
+            response = await client.post(get_settings().ollama_url.rstrip("/") + "/api/chat", json=body)
             response.raise_for_status()
             value = response.json()["message"]["content"].strip()
             if not value:
